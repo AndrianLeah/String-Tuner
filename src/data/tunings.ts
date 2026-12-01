@@ -8,10 +8,13 @@ const SHARP_TO_FLAT: Record<string, string> = {
 	'A#': 'Bb',
 }
 
+/** The pitch of A4 (Hz) that the frequencies of the tunings are written for */
+export const CONCERT_PITCH = 440
+
 export function noteToFrequency(note: string, octave: number): number {
 	const semitones = NOTE_ORDER.indexOf(note as (typeof NOTE_ORDER)[number])
 	const midi = (octave + 1) * 12 + semitones
-	return 440 * Math.pow(2, (midi - 69) / 12)
+	return CONCERT_PITCH * Math.pow(2, (midi - 69) / 12)
 }
 
 export interface TuningString {
@@ -35,6 +38,20 @@ export interface TuningPreset {
 
 function s(note: string, octave: number): TuningString {
 	return { note, octave, frequency: noteToFrequency(note, octave) }
+}
+
+/**
+ * The tuning with A4 at `referencePitch` Hz instead of 440, as on a tuner calibrated to that A:
+ * every string keeps its note and its frequency moves by the same ratio. At 440 Hz it is the
+ * tuning itself.
+ */
+export function calibrateTuning(tuning: TuningPreset, referencePitch: number): TuningPreset {
+	if (referencePitch === CONCERT_PITCH) return tuning
+	const ratio = referencePitch / CONCERT_PITCH
+	return {
+		...tuning,
+		tuning: tuning.tuning.map((s) => ({ ...s, frequency: s.frequency * ratio })),
+	}
 }
 
 export function formatNote(note: string, preferFlats = false): string {

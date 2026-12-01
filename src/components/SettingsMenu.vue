@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useSettings, type AppLanguage, type AppTheme } from '../composables/useSettings'
+import {
+	MAX_REFERENCE_PITCH,
+	MIN_REFERENCE_PITCH,
+	useSettings,
+	type AppLanguage,
+	type AppTheme,
+} from '../composables/useSettings'
 import { useTheme } from '../composables/useTheme'
 import { i18n } from '../i18n'
-import { UiSection, UiSegmentedControl, UiSheet, type SegmentOption } from '../ui'
+import { UiSection, UiSegmentedControl, UiSheet, UiStepper, type SegmentOption } from '../ui'
 
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { isDark, setTheme } = useTheme()
-const { setLanguage } = useSettings()
+const { settings, setLanguage, setReferencePitch } = useSettings()
 
 const themeOptions = computed<SegmentOption<AppTheme>[]>(() => [
 	{ value: 'light', label: t('settings.light'), icon: 'sun' },
@@ -33,6 +39,12 @@ const language = computed<AppLanguage>({
 		setLanguage(lang)
 	},
 })
+
+// The pitch of A4 the strings are tuned to, as on a pedal tuner: every target follows it
+const referencePitch = computed<number>({
+	get: () => settings.value.referencePitch,
+	set: setReferencePitch,
+})
 </script>
 
 <template>
@@ -51,6 +63,17 @@ const language = computed<AppLanguage>({
 				:options="languageOptions"
 				:label="t('settings.language')"
 				size="lg"
+			/>
+		</UiSection>
+		<UiSection :label="t('settings.referencePitch')">
+			<UiStepper
+				v-model="referencePitch"
+				:min="MIN_REFERENCE_PITCH"
+				:max="MAX_REFERENCE_PITCH"
+				:label="t('settings.referencePitch')"
+				:value-text="t('settings.referencePitchValue', { hz: referencePitch })"
+				:decrement-label="t('settings.referencePitchDown')"
+				:increment-label="t('settings.referencePitchUp')"
 			/>
 		</UiSection>
 	</UiSheet>

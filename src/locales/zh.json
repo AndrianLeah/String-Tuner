@@ -26,7 +26,11 @@
 		"theme": "主题",
 		"light": "浅色",
 		"dark": "深色",
-		"language": "语言"
+		"language": "语言",
+		"referencePitch": "基准音高",
+		"referencePitchValue": "A4 = {hz} Hz",
+		"referencePitchDown": "降低 1 Hz",
+		"referencePitchUp": "升高 1 Hz"
 	},
 	"common": {
 		"close": "关闭",

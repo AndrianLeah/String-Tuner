@@ -9,6 +9,7 @@ import UiSearchField from './UiSearchField.vue'
 import UiSegmentedControl from './UiSegmentedControl.vue'
 import UiSheet from './UiSheet.vue'
 import UiStatusPill from './UiStatusPill.vue'
+import UiStepper from './UiStepper.vue'
 import UiSurface from './UiSurface.vue'
 import { ICONS } from './icons'
 
@@ -121,6 +122,87 @@ describe('UiSegmentedControl', () => {
 	})
 })
 
+describe('UiStepper', () => {
+	// Mounted with a working v-model: each step is written back into the props
+	function stepper(modelValue: number, props = {}) {
+		const wrapper = mount(UiStepper, {
+			props: {
+				label: 'Strings',
+				min: 4,
+				max: 6,
+				decrementLabel: 'Fewer',
+				incrementLabel: 'More',
+				modelValue,
+				'onUpdate:modelValue': (v: number) => wrapper.setProps({ modelValue: v }),
+				...props,
+			},
+			attachTo: document.body,
+		})
+		return wrapper
+	}
+	const steps = (wrapper: ReturnType<typeof stepper>) =>
+		(wrapper.emitted('update:modelValue') ?? []).map(([v]) => v)
+
+	it('is a spin button named by its label, with its value, its bounds and its text', () => {
+		const wrapper = stepper(5, { valueText: '5 strings' })
+		const field = wrapper.find('[role=spinbutton]')
+		expect(field.attributes()).toMatchObject({
+			'aria-label': 'Strings',
+			'aria-valuenow': '5',
+			'aria-valuemin': '4',
+			'aria-valuemax': '6',
+			'aria-valuetext': '5 strings',
+			tabindex: '0',
+		})
+		expect(field.text()).toBe('5 strings')
+		wrapper.unmount()
+
+		const plain = stepper(5)
+		expect(plain.find('[role=spinbutton]').text()).toBe('5')
+		plain.unmount()
+	})
+
+	it('steps with − and +, and dims each button at its bound', async () => {
+		const wrapper = stepper(5)
+		const [fewer, more] = wrapper.findAll('button')
+		expect([fewer.attributes('aria-label'), more.attributes('aria-label')]).toEqual([
+			'Fewer',
+			'More',
+		])
+		await more.trigger('click')
+		expect(more.attributes('disabled')).toBeDefined()
+		await more.trigger('click') // dimmed: nothing happens
+		await fewer.trigger('click')
+		await fewer.trigger('click')
+		expect(fewer.attributes('disabled')).toBeDefined()
+		expect(more.attributes('disabled')).toBeUndefined()
+		expect(steps(wrapper)).toEqual([6, 5, 4])
+		wrapper.unmount()
+	})
+
+	it('keeps its buttons out of the Tab order: a tap hands focus to the value', async () => {
+		const wrapper = stepper(5)
+		const buttons = wrapper.findAll('button')
+		expect(buttons.map((b) => b.attributes('tabindex'))).toEqual(['-1', '-1'])
+		await buttons[1].trigger('click')
+		expect(document.activeElement).toBe(wrapper.find('[role=spinbutton]').element)
+		wrapper.unmount()
+	})
+
+	it('steps with the arrow keys, Home and End go to the bounds, and it never leaves them', async () => {
+		const wrapper = stepper(5)
+		const field = wrapper.find('[role=spinbutton]')
+		for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) {
+			await field.trigger('keydown', { key })
+		}
+		await field.trigger('keydown', { key: 'End' })
+		await field.trigger('keydown', { key: 'Home' })
+		await field.trigger('keydown', { key: 'Enter' }) // not a step
+		expect(steps(wrapper)).toEqual([6, 5, 4, 5, 6, 4])
+		wrapper.unmount()
+	})
+})
+
 describe('UiSearchField', () => {
 	it('clears with its button, which only shows when there is text', async () => {
 		const field = mount(UiSearchField, {
@@ -180,6 +262,22 @@ describe('UiSheet', () => {
 		await wrapper.trigger('click') // the scrim itself
 		await wrapper.find('[role=dialog]').trigger('click') // inside: ignored
 		expect(wrapper.emitted('close')).toHaveLength(3)
+		wrapper.unmount()
+	})
+
+	it('keeps Tab inside, wrapping past controls that are out of the Tab order', async () => {
+		const wrapper = mount(UiSheet, {
+			props: { title: 'Settings', closeLabel: 'Close' },
+			slots: { default: '<button class="last">Last</button><button tabindex="-1">Off</button>' },
+			attachTo: document.body,
+		})
+		const close = wrapper.find('button[aria-label=Close]')
+		const last = wrapper.find('.last')
+		;(last.element as HTMLElement).focus()
+		await last.trigger('keydown', { key: 'Tab' })
+		expect(document.activeElement).toBe(close.element)
+		await close.trigger('keydown', { key: 'Tab', shiftKey: true })
+		expect(document.activeElement).toBe(last.element)
 		wrapper.unmount()
 	})
 })
