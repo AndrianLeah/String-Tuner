@@ -2,43 +2,89 @@
  * The tuning engine — a sequential string tuner, with no Vue and no audio APIs.
  *
  * Flow:
- *  1. Start on string 0. Stay focused on it until confirmed in tune.
- *  2. Once in tune, auto-advance to the next untuned string.
- *  3. The user can pick any string to jump to it (resets its progress).
- *  4. When all strings are confirmed tuned, report it (onAllTuned).
+ *  1. Start on string 0. Stay on it until it is confirmed in tune.
+ *  2. Once in tune, move on to the next string not yet tuned.
+ *  3. The user can pick any string to jump to it (a tuned one is checked again).
+ *  4. When every string is confirmed, report it (onAllTuned).
  *
- * No auto-string detection: the engine only ever listens for the locked string.
- * It is fed one AudioFrame per tick (~60 fps) with the time of the tick, and keeps the values
- * the UI shows in `display`, written at most every DISPLAY_INTERVAL_MS (~30 fps).
+ * It is fed one AudioFrame per tick (~60 fps) with the time of the tick: the pitch the detector
+ * found (src/tuner/detector.ts) and how clear it was. Each frame becomes a reading, in cents
+ * from the string being tuned, or nothing:
+ *  - Clarity: cfg.clarityThreshold to start a reading, cfg.sustainClarity to carry one on
+ *    through the quieter tail of the note. Another string ringing as loud lowers the clarity of
+ *    the whole sound without spoiling the narrow-band measurement: a less clear frame still
+ *    counts when its fundamental and 2nd harmonic give the same pitch.
+ *  - Range: up to a fifth either way reads as this string, so a string far off still gets its
+ *    "tune up / tune down". A pitch an octave up (±300¢) is its 2nd harmonic, read as the
+ *    string. Anything else is another note, and is ignored.
+ *  - Other strings: a pitch far from this string but on one already tuned is that string still
+ *    ringing, and is ignored. So is a pitch with almost nothing at its fundamental and octave:
+ *    strings ringing together whose sum repeats at this string's period (B3 and E4 make an E2).
+ * Readings pass a 5-reading median (one wrong frame never shows) and a smoother that follows a
+ * peg being turned at once and holds the needle steady otherwise, trusting readings more the
+ * better their harmonics agree (noise pulls each its own way). The string is in tune within
+ * ±ACCEPT_CENTS (and stays so until it drifts past ±RELEASE_CENTS, so the colour does not
+ * flicker at the edge), and is confirmed after cfg.stableMs in tune. The values the UI shows are
+ * kept in `display`, written at most every DISPLAY_INTERVAL_MS (~30 fps).
  */
 import type { AudioFrame } from '../composables/useAudioCapture'
 import type { TuningPreset } from '../data/tunings'
+import { READ_RANGE_CENTS } from './detector'
 import { instrumentConfig, type InstrumentConfig } from './instruments'
-import { centsBetween, foldTowardTarget, isHarmonicOf, median } from './pitch'
+import { centsOff, frequencyAt, median } from './pitch'
 import type { SessionLog } from './sessionLog'
 
-/** Cents window considered "in tune" (±8¢ is comfortable for guitar) */
-export const ACCEPT_CENTS = 8
-/** Cents above ACCEPT_CENTS before we consider resetting stability (hysteresis) */
-const STABILITY_RESET_CENTS = 20
-/** How long (ms) pitch must remain outside before stability progress resets */
+/**
+ * In tune: within ±3 cents (it was ±8, wide enough for two strings to beat audibly against each
+ * other). The reading itself is good to a fraction of a cent: this is the player's tolerance,
+ * not the tuner's error.
+ */
+export const ACCEPT_CENTS = 3
+/** Once in tune, the reading may drift this far before it counts as off again */
+const RELEASE_CENTS = 4
+/** A pitch this close to an octave above the string is its 2nd harmonic */
+const OCTAVE_FOLD_CENTS = 300
+/** Readings within this of the string are always its own, whatever else rings */
+const NEAR_TARGET_CENTS = 100
+/** A pitch this close to a tuned string (or its octave) is that string still ringing */
+const RINGING_MATCH_CENTS = 40
+/**
+ * Least share of the sound's energy at the pitch and its octave for it to be a string of its
+ * own. A string through a phone microphone that barely hears it has 15% or more there; a
+ * phantom pitch made up by other strings, next to nothing.
+ */
+const MIN_FUNDAMENTAL_SHARE = 0.05
+/**
+ * A frame below the clarity gate still counts when its fundamental and 2nd harmonic agree
+ * within this (cents): the sound is a blend, the narrow-band measurement is not
+ */
+const CONSISTENT_SPREAD_CENTS = 1
+/** …but not below this clarity: the string must still be a good part of what is heard */
+const BLEND_MIN_CLARITY = 0.55
+/** Harmonics this far apart (cents) halve the trust in a reading */
+const HALF_TRUST_SPREAD_CENTS = 2
+/** Readings in the median filter (~80 ms) */
+const MEDIAN_SIZE = 5
+/**
+ * Readings a note needs before it can count as in tune: its very first one, taken while the
+ * attack still fills the window, can be a couple of cents off
+ */
+const MIN_READINGS_IN_TUNE = 3
+/** Needle smoothing time constants (ms) for a steady note, and for a note on the move */
+const SMOOTH_STEADY_MS = 60
+const SMOOTH_MOVING_MS = 25
+/** A median this far (cents) from the needle means the note is moving */
+const MOVING_CENTS = 3
+/** Readings closer together than this (ms) belong to one note: the sustain gate applies */
+const TRACKING_GAP_MS = 150
+/** How long (ms) the last reading stays on screen after the sound becomes unclear or stops */
+const SIGNAL_HOLD_MS = 500
+/** How long (ms) the string may stay off before the stability ring empties */
 const STABILITY_RESET_MS = 150
 /** Minimum ms between writes of the display values (~30fps) */
 const DISPLAY_INTERVAL_MS = 33
-/** EMA smoothing factor — 0.04 at 60fps ≈ 500ms settling time */
-const CENTS_EMA_ALPHA = 0.04
-/** RMS below which the SNR is too poor — apply tighter (decay) clarity gate */
-const LOW_RMS_THRESHOLD = 0.04
-/** Rolling median buffer size (22 × 16ms ≈ 350ms history) */
-const PITCH_BUFFER_SIZE = 22
-/** Max cents jump between EMA and incoming pitch before discarding as noise */
-const PITCH_CONTINUITY_CENTS = 500
-/** Wide hint window (±1 octave) — shows too-high/too-low even when heavily out of tune */
-const HINT_WINDOW_CENTS = 1200
-/** How long (ms) to hold the 'in-range' hint after pitch drifts slightly out */
-const HINT_GRACE_MS = 250
-/** How long (ms) to keep display alive after the last valid signal frame */
-export const SIGNAL_HOLD_MS = 500
+/** Longest tick (ms) counted towards the stability time: longer gaps are a stalled page */
+const MAX_TICK_MS = 100
 /** Logging interval (ms) — throttles log lines to ~2/s */
 const LOG_INTERVAL_MS = 500
 
@@ -46,31 +92,44 @@ export type TunerHint = 'too-high' | 'too-low' | 'in-range' | null
 
 /** What the UI shows */
 export interface TunerDisplay {
+	/** The string's frequency as heard, Hz, one decimal */
 	frequency: number | null
+	/** Cents from the string, rounded */
 	cents: number | null
 	hint: TunerHint
 	/** 0–1: progress toward confirming current string as in tune */
 	stabilityProgress: number
 	/** Float cents for needle — holds last position on signal loss */
 	needleCents: number | null
-	/** pitchy clarity (0–1) — drives needle opacity in the UI */
+	/** Clarity (0–1) of the last reading — drives needle opacity in the UI */
 	signalClarity: number
 }
 
 /** Ticks by outcome, for the session report */
 export interface TickCounters {
 	total: number
+	/** Frames read as this string */
 	hasSignal: number
-	coarseHint: number
-	overtone: number
+	/** …of which an octave up, folded down */
+	octaveFolded: number
+	/** No pitch at all (silence, noise, a note just starting) */
 	silence: number
-	continuityRejected: number
+	/** A pitch, too unclear to trust */
+	unclear: number
+	/** Another note, beyond a fifth from the string */
+	offRange: number
+	/** A tuned string still ringing */
+	ringing: number
+	/** A period with nothing at its fundamental: other strings ringing together */
+	phantom: number
 }
 
 export interface TunerEngine {
 	readonly display: Readonly<TunerDisplay>
 	/** 0-based index into the tuning — the string currently being tuned */
 	readonly lockedStringIndex: number
+	/** Frequency (Hz) of the string currently being tuned */
+	readonly targetFrequency: number
 	/** Indices of strings confirmed tuned (a new Set on every change) */
 	readonly tunedStrings: ReadonlySet<number>
 	readonly allTuned: boolean
@@ -80,49 +139,11 @@ export interface TunerEngine {
 	process(frame: AudioFrame, now: number): void
 	/** Jump to a string; if it was confirmed, un-mark it so it gets checked again */
 	selectString(index: number): void
-	/** Use another tuning: its instrument's settings and frequency windows (state is kept) */
+	/** Use another tuning, with its instrument's settings, from its first string */
 	setTuning(tuning: TuningPreset): void
 	/** Back to the first string, nothing tuned */
 	reset(): void
 	resetCounters(): void
-	/**
-	 * Blank the reading as the latch-and-fade does (the needle keeps its place). Only what is
-	 * shown changes: the engine never reads `display`, so its analysis is not affected.
-	 */
-	clearDisplay(): void
-}
-
-/** How a pitch that made it through the gates is taken in (see `acceptPitch`) */
-interface AcceptOptions {
-	/** Show this frame's pitch as the frequency instead of the median one */
-	showFramePitch: boolean
-	/** Count and log the frames the continuity gate drops */
-	reportRejects: boolean
-	/** Restart the stability timer when the pitch stays STABILITY_RESET_CENTS off */
-	resetStabilityWhenOff: boolean
-	/** Appended to the confirmation log line */
-	via: string
-}
-
-/** A frame inside the ±15% window of the locked string */
-const DIRECT: AcceptOptions = {
-	showFramePitch: false,
-	reportRejects: true,
-	resetStabilityWhenOff: true,
-	via: '',
-}
-
-/**
- * A harmonic folded down into the window. It differs from DIRECT in three ways, kept as the
- * engine always had them: the frequency shown is the folded frame's, a rejected jump is
- * dropped silently, and staying off by more than STABILITY_RESET_CENTS does not restart the
- * stability timer.
- */
-const FOLDED_OVERTONE: AcceptOptions = {
-	showFramePitch: true,
-	reportRejects: false,
-	resetStabilityWhenOff: false,
-	via: ' (via overtone fold)',
 }
 
 export function createTunerEngine(
@@ -146,71 +167,52 @@ export function createTunerEngine(
 	const counters: TickCounters = {
 		total: 0,
 		hasSignal: 0,
-		coarseHint: 0,
-		overtone: 0,
+		octaveFolded: 0,
 		silence: 0,
-		continuityRejected: 0,
+		unclear: 0,
+		offRange: 0,
+		ringing: 0,
+		phantom: 0,
 	}
 
-	// --- Per-string state (written every tick at ~60fps) ---
-	let stableStartTime: number | null = null
-	let smoothedCents: number | null = null
-	let advancing = false
-	let minFreq = 0
-	let maxFreq = 0
-	let hintMinFreq = 0
-	let hintMaxFreq = 0
-	/** True once the pitch has entered the ±15% acceptance window for the current string.
-	 * Disables the wide coarse-hint path so it cannot flicker back mid-tune. */
-	let hasEnteredFineWindow = false
-	let pitchHistory: number[] = []
-	let outOfRangeStart: number | null = null
-	let inRangeGraceUntil = 0
-	let lastGoodSignalTime = 0
-	let lastDisplayTime = 0
-	let lastLogTime = 0
+	// --- Per-string state ---
+	/** The last readings, in cents, for the median */
+	let recent: number[] = []
+	/** The needle, in cents; null until the first reading of a note */
+	let smoothed: number | null = null
+	let inTune = false
+	/** Time (ms) in tune so far; the string is confirmed at cfg.stableMs */
+	let inTuneMs = 0
+	/** Since when the reading has been off, while it is */
+	let offSince: number | null = null
+	let lastReadingTime: number | null = null
+	// --- Timing ---
+	let lastTick: number | null = null
+	let lastDisplayTime = -Infinity
+	let lastLogTime = -Infinity
 
-	// --- Frequency window (updated whenever the locked string or the tuning changes) ---
-	// Accepts only pitches within ±15% of the locked fundamental.
-	// ±15% is tight enough to reject adjacent open strings
-	// (e.g. B3 at 247Hz is 33% below E4 at 330Hz) while still
-	// covering a guitar that is severely out of tune.
-	function cacheFreqBounds() {
-		const idx = Math.min(lockedStringIndex, tuning.tuning.length - 1)
-		const lockedFreq = tuning.tuning[idx].frequency
-		minFreq = lockedFreq * 0.85
-		maxFreq = lockedFreq * 1.15
-		// ±1 octave — wide window for coarse hint when string is heavily out of tune
-		hintMinFreq = lockedFreq * 2 ** (-HINT_WINDOW_CENTS / 1200)
-		hintMaxFreq = lockedFreq * 2 ** (HINT_WINDOW_CENTS / 1200)
-	}
-	cacheFreqBounds()
-
-	function lockString(index: number) {
-		lockedStringIndex = index
-		cacheFreqBounds()
+	function target(): number {
+		return tuning.tuning[lockedStringIndex].frequency
 	}
 
 	function resetStringProgress() {
-		stableStartTime = null
-		display.stabilityProgress = 0
-		advancing = false
-		smoothedCents = null
-		hasEnteredFineWindow = false
-		pitchHistory = []
-		outOfRangeStart = null
-		inRangeGraceUntil = 0
-		lastGoodSignalTime = 0
-		lastDisplayTime = 0
+		recent = []
+		smoothed = null
+		inTune = false
+		inTuneMs = 0
+		offSince = null
+		lastReadingTime = null
+		lastDisplayTime = -Infinity
 		display.frequency = null
 		display.cents = null
 		display.hint = null
+		display.stabilityProgress = 0
 		display.needleCents = null
 		display.signalClarity = 0
 	}
 
 	function reset() {
-		lockString(0)
+		lockedStringIndex = 0
 		tunedStrings = new Set()
 		allTuned = false
 		resetStringProgress()
@@ -221,13 +223,12 @@ export function createTunerEngine(
 		for (let offset = 1; offset <= count; offset++) {
 			const next = (fromIndex + offset) % count
 			if (!tunedStrings.has(next)) {
-				lockString(next)
+				lockedStringIndex = next
 				resetStringProgress()
 				return
 			}
 		}
-		// All strings tuned. Keep advancing=true so no further tick can re-enter the
-		// confirmation block.
+		// Every string is in tune: the display keeps the last reading, full ring and all
 		allTuned = true
 		onAllTuned()
 	}
@@ -238,257 +239,184 @@ export function createTunerEngine(
 			next.delete(index)
 			tunedStrings = next
 		}
-		lockString(index)
+		allTuned = false
+		lockedStringIndex = index
 		resetStringProgress()
 	}
 
-	/** The hint while off the in-tune window: still 'in-range' during the grace period */
-	function offHint(now: number, displayCents: number): TunerHint {
-		return now < inRangeGraceUntil ? 'in-range' : displayCents > 0 ? 'too-high' : 'too-low'
+	/** Is `pitch` (far from the string being tuned) a tuned string, or its octave, ringing on? */
+	function isTunedStringRinging(pitch: number): boolean {
+		for (const index of tunedStrings) {
+			if (index === lockedStringIndex) continue
+			const f = tuning.tuning[index].frequency
+			if (
+				Math.abs(centsOff(pitch, f)) <= RINGING_MATCH_CENTS ||
+				Math.abs(centsOff(pitch, 2 * f)) <= RINGING_MATCH_CENTS
+			) {
+				return true
+			}
+		}
+		return false
+	}
+
+	/** The frame as cents from the string being tuned, or null when it is not this string */
+	function read(
+		{ pitch, clarity, fundamentalShare, harmonicSpread }: AudioFrame,
+		now: number,
+	): number | null {
+		if (!(pitch > 0)) {
+			counters.silence++
+			return null
+		}
+		const tracking = lastReadingTime !== null && now - lastReadingTime <= TRACKING_GAP_MS
+		const clear = clarity >= (tracking ? cfg.sustainClarity : cfg.clarityThreshold)
+		const consistentBlend =
+			clarity >= BLEND_MIN_CLARITY && harmonicSpread <= CONSISTENT_SPREAD_CENTS
+		if (!clear && !consistentBlend) {
+			counters.unclear++
+			return null
+		}
+		let cents = centsOff(pitch, target())
+		if (Math.abs(cents) > READ_RANGE_CENTS) {
+			if (Math.abs(cents - 1200) > OCTAVE_FOLD_CENTS) {
+				counters.offRange++
+				return null
+			}
+			cents -= 1200
+			counters.octaveFolded++
+		}
+		if (Math.abs(cents) > NEAR_TARGET_CENTS && isTunedStringRinging(pitch)) {
+			counters.ringing++
+			return null
+		}
+		if (fundamentalShare < MIN_FUNDAMENTAL_SHARE) {
+			counters.phantom++
+			return null
+		}
+		return cents
 	}
 
 	/**
-	 * Take in a pitch inside the fine window: median filter, continuity gate, EMA, display,
-	 * hint and stability ring, and confirmation of the string once it has been in tune for
-	 * cfg.stableMs.
+	 * 0.1–1: how far to trust a reading. Mostly how well its fundamental and 2nd harmonic agree
+	 * (noise in the bands pulls them apart, other strings do not), a little its clarity.
 	 */
-	function acceptPitch(
-		pitch: number,
-		clarity: number,
-		now: number,
-		isDisplayFrame: boolean,
-		options: AcceptOptions,
-	) {
-		hasEnteredFineWindow = true
-		lastGoodSignalTime = now
+	function trustIn({ clarity, harmonicSpread }: AudioFrame): number {
+		const agreement = 1 / (1 + (harmonicSpread / HALF_TRUST_SPREAD_CENTS) ** 2)
+		const clearness = Math.min(1, Math.max(0, (clarity - 0.5) / 0.45))
+		return Math.max(0.1, agreement * (0.5 + 0.5 * clearness))
+	}
 
-		// --- Median filter ---
-		// Rolling buffer of the last PITCH_BUFFER_SIZE pitches.
-		// Median is more robust than mean against occasional octave-error spikes.
-		pitchHistory.push(pitch)
-		if (pitchHistory.length > PITCH_BUFFER_SIZE) pitchHistory.shift()
-		const medianPitch = median(pitchHistory)
-
-		// --- Octave-fold correction ---
-		// If pitchy latches onto an upper harmonic (e.g. 2nd harmonic of Low E),
-		// dividing by N=2..6 may bring it within 300c of the target. We prefer
-		// that folded value when it improves the match by >400c.
-		const lockedFreq = tuning.tuning[lockedStringIndex].frequency
-		const stablePitch = foldTowardTarget(medianPitch, lockedFreq)
-
-		// --- Pitch continuity gate ---
-		// Reject frames where the smoothed cents would jump by more than
-		// PITCH_CONTINUITY_CENTS in a single tick (transient noise or string change).
-		const rawCents = centsBetween(stablePitch, lockedFreq)
-		if (smoothedCents !== null && Math.abs(rawCents - smoothedCents) > PITCH_CONTINUITY_CENTS) {
-			if (options.reportRejects) {
-				counters.continuityRejected++
-				log.add(
-					`  CONTINUITY_REJECTED jump=${Math.abs(rawCents - smoothedCents).toFixed(
-						0,
-					)}¢ (limit=${PITCH_CONTINUITY_CENTS}¢)`,
-				)
-			}
-			return
+	function takeReading(cents: number, trust: number, now: number, tickMs: number) {
+		counters.hasSignal++
+		// A note after a silence starts afresh; within one note, time runs from reading to reading
+		let dt = tickMs
+		if (lastReadingTime === null || now - lastReadingTime > SIGNAL_HOLD_MS) {
+			recent = []
+			smoothed = null
+		} else if (now - lastReadingTime <= TRACKING_GAP_MS) {
+			dt = Math.min(MAX_TICK_MS, now - lastReadingTime)
 		}
+		lastReadingTime = now
 
-		// --- EMA smoothing ---
-		// Exponential moving average over the raw-cents readings.
-		// alpha=0.04 at 60fps gives ~500ms settling time — heavy enough
-		// to prevent needle jitter without hiding genuine pitch drift.
-		smoothedCents =
-			smoothedCents === null
-				? rawCents
-				: smoothedCents + CENTS_EMA_ALPHA * (rawCents - smoothedCents)
-		const displayCents = Math.round(smoothedCents)
-
-		// --- Display write (~30fps) ---
-		// Engine state (smoothedCents, stableStartTime) is updated every tick regardless.
-		if (isDisplayFrame) {
-			lastDisplayTime = now
-			display.frequency = Math.round((options.showFramePitch ? pitch : stablePitch) * 10) / 10
-			display.cents = displayCents
-			display.needleCents = smoothedCents
-			display.signalClarity = clarity
-		}
-
-		// --- Hint + stability ring ---
-		// stableStartTime tracks when the pitch first entered the ACCEPT_CENTS
-		// window. cfg.stableMs varies by instrument (600ms violin – 1500ms bass).
-		// advanceToNextUntuned() is called exactly once per string via `advancing`.
-		if (Math.abs(displayCents) <= ACCEPT_CENTS) {
-			outOfRangeStart = null
-			if (stableStartTime === null) stableStartTime = now
-			const elapsed = now - stableStartTime
-			if (isDisplayFrame) {
-				display.hint = 'in-range'
-				inRangeGraceUntil = now + HINT_GRACE_MS
-				display.stabilityProgress = Math.min(1, elapsed / cfg.stableMs)
-			}
-			if (elapsed >= cfg.stableMs && !advancing) {
-				advancing = true
-				log.add(
-					`STRING_CONFIRMED str=${lockedStringIndex} after ${elapsed.toFixed(0)}ms${options.via}`,
-				)
-				const completedIdx = lockedStringIndex
-				const next = new Set(tunedStrings)
-				next.add(completedIdx)
-				tunedStrings = next
-				advanceToNextUntuned(completedIdx)
-			}
+		recent.push(cents)
+		if (recent.length > MEDIAN_SIZE) recent.shift()
+		const filtered = median(recent)
+		if (smoothed === null) {
+			smoothed = filtered
 		} else {
-			if (isDisplayFrame) display.hint = offHint(now, displayCents)
-			if (!options.resetStabilityWhenOff) return
-			if (Math.abs(displayCents) > STABILITY_RESET_CENTS) {
-				if (outOfRangeStart === null) outOfRangeStart = now
-				if (now - outOfRangeStart >= STABILITY_RESET_MS) {
-					stableStartTime = null
-					outOfRangeStart = null
-					if (isDisplayFrame) display.stabilityProgress = 0
-				}
-			} else {
-				outOfRangeStart = null
-			}
+			const diff = filtered - smoothed
+			const timeConstant =
+				(Math.abs(diff) > MOVING_CENTS ? SMOOTH_MOVING_MS : SMOOTH_STEADY_MS) / trust
+			smoothed += diff * (1 - Math.exp(-dt / timeConstant))
+		}
+
+		const off = Math.abs(smoothed)
+		inTune = recent.length >= MIN_READINGS_IN_TUNE && off <= (inTune ? RELEASE_CENTS : ACCEPT_CENTS)
+		if (inTune) {
+			offSince = null
+			inTuneMs += dt
+		} else {
+			if (offSince === null) offSince = now
+			if (now - offSince >= STABILITY_RESET_MS) inTuneMs = 0
 		}
 	}
 
-	function process({ pitch, clarity, rms }: AudioFrame, now: number) {
-		const isDisplayFrame = now - lastDisplayTime >= DISPLAY_INTERVAL_MS
-		const isLogFrame = now - lastLogTime >= LOG_INTERVAL_MS
-		const lockedFreq = tuning.tuning[lockedStringIndex].frequency
+	function showReading(clarity: number, now: number) {
+		if (smoothed === null) return
+		lastDisplayTime = now
+		display.frequency = Math.round(frequencyAt(smoothed, target()) * 10) / 10
+		display.cents = Math.round(smoothed) || 0
+		display.needleCents = smoothed
+		display.hint = inTune ? 'in-range' : smoothed > 0 ? 'too-high' : 'too-low'
+		display.stabilityProgress = Math.min(1, inTuneMs / cfg.stableMs)
+		display.signalClarity = clarity
+	}
 
-		// Dual clarity gate: tighter when RMS is low (decaying string has worse SNR).
-		// Both thresholds come from the instrument's settings so bass/guitar/ukulele/violin
-		// each use appropriate values for their sustain characteristics.
-		const clarityGate = rms < LOW_RMS_THRESHOLD ? cfg.decayClarityThreshold : cfg.clarityThreshold
-		// Frequency window rejects pitches outside ±15% of the locked fundamental,
-		// blocking harmonics of other strings that fall outside this narrow band.
-		const hasSignal = clarity > clarityGate && pitch >= minFreq && pitch <= maxFreq
+	/** No reading this tick: hold the last one for a while, then blank it (the needle stays) */
+	function noReading(now: number, isDisplayFrame: boolean) {
+		if (lastReadingTime !== null && now - lastReadingTime < SIGNAL_HOLD_MS) return
+		lastReadingTime = null
+		recent = []
+		smoothed = null
+		inTune = false
+		inTuneMs = 0
+		offSince = null
+		if (isDisplayFrame) {
+			lastDisplayTime = now
+			display.frequency = null
+			display.cents = null
+			display.hint = null
+			display.stabilityProgress = 0
+			display.signalClarity = 0
+		}
+	}
 
+	function confirmString() {
+		const index = lockedStringIndex
+		log.add(
+			`STRING_CONFIRMED str=${index} at ${(smoothed ?? 0).toFixed(2)}¢ after ${inTuneMs.toFixed(0)}ms in tune`,
+		)
+		tunedStrings = new Set(tunedStrings).add(index)
+		advanceToNextUntuned(index)
+	}
+
+	function process(frame: AudioFrame, now: number) {
+		if (allTuned) return
+		const tickMs = lastTick === null ? 0 : Math.min(MAX_TICK_MS, Math.max(0, now - lastTick))
+		lastTick = now
 		counters.total++
-		if (isLogFrame) {
+		const isDisplayFrame = now - lastDisplayTime >= DISPLAY_INTERVAL_MS
+
+		const cents = read(frame, now)
+		if (cents === null) noReading(now, isDisplayFrame)
+		else {
+			takeReading(cents, trustIn(frame), now, tickMs)
+			if (isDisplayFrame || (inTune && inTuneMs >= cfg.stableMs)) showReading(frame.clarity, now)
+		}
+
+		if (now - lastLogTime >= LOG_INTERVAL_MS) {
 			lastLogTime = now
-			const stringName = tuning.tuning[lockedStringIndex].note
+			const s = tuning.tuning[lockedStringIndex]
 			log.add(
-				`t=${(now / 1000).toFixed(2)}s str=${stringName}(${lockedFreq.toFixed(1)}Hz)` +
-					` pitch=${pitch.toFixed(1)}Hz clarity=${clarity.toFixed(
-						3,
-					)} rms=${rms.toFixed(4)} gate=${clarityGate.toFixed(3)}` +
-					` window=[${minFreq.toFixed(1)}-${maxFreq.toFixed(1)}]` +
-					` hintWindow=[${hintMinFreq.toFixed(1)}-${hintMaxFreq.toFixed(1)}]` +
-					` hasSignal=${hasSignal}` +
-					` fineEntered=${hasEnteredFineWindow}` +
-					` clarityOk=${clarity > clarityGate}` +
-					` inFine=${pitch >= minFreq && pitch <= maxFreq}` +
-					` inHint=${pitch >= hintMinFreq && pitch <= hintMaxFreq}`,
+				`t=${(now / 1000).toFixed(2)}s str=${s.note}${s.octave}(${s.frequency.toFixed(1)}Hz)` +
+					` pitch=${frame.pitch.toFixed(2)}Hz clarity=${frame.clarity.toFixed(3)}` +
+					` share=${frame.fundamentalShare.toFixed(2)} spread=${frame.harmonicSpread.toFixed(1)}¢ rms=${frame.rms.toFixed(4)}` +
+					` reading=${cents === null ? '-' : `${cents.toFixed(1)}¢`}` +
+					` needle=${smoothed === null ? '-' : `${smoothed.toFixed(2)}¢`}` +
+					` inTune=${inTune} progress=${(inTuneMs / cfg.stableMs).toFixed(2)}`,
 			)
 		}
 
-		if (hasSignal) {
-			counters.hasSignal++
-			acceptPitch(pitch, clarity, now, isDisplayFrame, DIRECT)
-			return
-		}
-
-		// --- Overtone fold-and-route ---
-		// Pitchy sometimes returns a strong harmonic instead of the fundamental,
-		// especially on Low E/B at peak attack (rms high, 2× harmonic dominates).
-		// Fold the harmonic down to the fundamental and, if it lands in the fine window,
-		// take it in like a direct reading so it contributes to stability progress.
-		if (clarity > cfg.clarityThreshold && isHarmonicOf(pitch, lockedFreq)) {
-			counters.overtone++
-			const foldedPitch = foldTowardTarget(pitch, lockedFreq)
-			if (foldedPitch >= minFreq && foldedPitch <= maxFreq) {
-				if (isLogFrame)
-					log.add(
-						`  OVERTONE_FOLDED pitch=${pitch.toFixed(
-							1,
-						)}Hz → ${foldedPitch.toFixed(1)}Hz (in fine window)`,
-					)
-				acceptPitch(foldedPitch, clarity, now, isDisplayFrame, FOLDED_OVERTONE)
-			} else {
-				// Folded pitch still outside fine window — just refresh the latch.
-				if (isLogFrame)
-					log.add(
-						`  OVERTONE_LATCH pitch=${pitch.toFixed(1)}Hz harmonic of ${lockedFreq.toFixed(1)}Hz`,
-					)
-				lastGoodSignalTime = now
-			}
-			return
-		}
-
-		// --- Coarse hint (heavily out of tune) ---
-		// Only active before the pitch has ever entered the ±15% fine-tuning window
-		// for this string. Once hasEnteredFineWindow is set, this path is disabled
-		// so it cannot flicker back on mid-tune if the pitch briefly dips outside
-		// the acceptance window. Resets when the string resets (selectString / advance).
-		// Suppress coarse hint if the pitch is a harmonic of an already-tuned string
-		// (sympathetic resonance from a recently confirmed string can produce a
-		// spurious too-high/too-low flash before the user plucks the next string).
-		const isSympathetic = [...tunedStrings].some((idx) => {
-			const f = tuning.tuning[idx].frequency
-			return isHarmonicOf(pitch, f) || isHarmonicOf(f, pitch)
-		})
-		if (
-			!hasEnteredFineWindow &&
-			!isSympathetic &&
-			clarity > cfg.clarityThreshold &&
-			pitch >= hintMinFreq &&
-			pitch <= hintMaxFreq
-		) {
-			counters.coarseHint++
-			lastGoodSignalTime = now
-			smoothedCents = null
-			pitchHistory = []
-			stableStartTime = null
-			const rawCents = centsBetween(pitch, lockedFreq)
-			if (isLogFrame)
-				log.add(
-					`  COARSE_HINT pitch=${pitch.toFixed(1)}Hz cents=${
-						rawCents > 0 ? '+' : ''
-					}${rawCents}¢ hint=${rawCents > 0 ? 'too-high' : 'too-low'}`,
-				)
-			if (isDisplayFrame) {
-				lastDisplayTime = now
-				display.frequency = Math.round(pitch * 10) / 10
-				display.cents = rawCents
-				display.needleCents = rawCents
-				display.hint = rawCents > 0 ? 'too-high' : 'too-low'
-				display.signalClarity = clarity
-				display.stabilityProgress = 0
-			}
-			return
-		}
-
-		// --- Latch-and-Fade ---
-		// Keep the display alive for SIGNAL_HOLD_MS after the last valid frame.
-		// This bridges the natural decay gap when a string fades to silence,
-		// preventing the needle from snapping to blank between plucks.
-		// needleCents is intentionally NOT cleared — needle holds its last position.
-		pitchHistory = []
-		const held = now - lastGoodSignalTime < SIGNAL_HOLD_MS
-		if (!held) {
-			counters.silence++
-			stableStartTime = null
-			outOfRangeStart = null
-			inRangeGraceUntil = 0
-			if (isDisplayFrame) {
-				lastDisplayTime = now
-				display.frequency = null
-				display.cents = null
-				display.hint = null
-				display.stabilityProgress = 0
-				display.signalClarity = 0
-			}
-		} else if (isDisplayFrame && now < inRangeGraceUntil) {
-			display.hint = 'in-range'
-		}
+		if (inTune && inTuneMs >= cfg.stableMs) confirmString()
 	}
 
 	return {
 		display,
 		get lockedStringIndex() {
 			return lockedStringIndex
+		},
+		get targetFrequency() {
+			return target()
 		},
 		get tunedStrings() {
 			return tunedStrings
@@ -505,18 +433,11 @@ export function createTunerEngine(
 		setTuning(next) {
 			tuning = next
 			cfg = instrumentConfig(next.category)
-			cacheFreqBounds()
+			reset()
 		},
 		reset,
 		resetCounters() {
 			for (const key of Object.keys(counters) as (keyof TickCounters)[]) counters[key] = 0
-		},
-		clearDisplay() {
-			display.frequency = null
-			display.cents = null
-			display.hint = null
-			display.stabilityProgress = 0
-			display.signalClarity = 0
 		},
 	}
 }

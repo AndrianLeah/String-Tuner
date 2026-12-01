@@ -1,55 +1,35 @@
 import type { InstrumentCategory } from '../data/tunings'
 
-/** Per-instrument analysis configuration */
+/** Per-instrument settings of the tuning engine */
 export interface InstrumentConfig {
-	/** Primary FFT window size — larger values improve low-freq fundamental detection */
-	primaryFftSize: number
-	/** How long (ms) pitch must stay inside ACCEPT_CENTS to confirm the string */
+	/** How long (ms) the string must stay in tune to be confirmed */
 	stableMs: number
-	/** Minimum pitchy clarity to accept a pitch reading */
+	/** Clarity (0–1, how clearly pitched the sound is) a frame needs to start a reading */
 	clarityThreshold: number
-	/** Stricter clarity gate when the string RMS is decaying */
-	decayClarityThreshold: number
+	/**
+	 * Clarity a frame needs to carry on a reading already going: lower, for the quieter tail
+	 * of a note, but never so low that the noise of its last moments moves the needle.
+	 * Always ≤ clarityThreshold.
+	 */
+	sustainClarity: number
 }
 
+/*
+ * Clarity is the height of the period peak of the NSDF: about S/(S+N) for a tone in noise.
+ * Pure room noise never reaches 0.45, a string at 0 dB SNR reads 0.5 with errors of tens of
+ * cents; 0.85 is about 8 dB of SNR, 0.75 about 5 dB.
+ *
+ * stableMs: a plucked steel string sustains for seconds, so a second in tune is quick and
+ * still proves the reading steady; nylon ukulele strings die away sooner, and a bowed violin
+ * string holds its pitch for as long as it is bowed. Bass strings settle more slowly after
+ * the attack.
+ */
 export const INSTRUMENT_CONFIGS: Record<InstrumentCategory, InstrumentConfig> = {
-	// decayClarityThreshold MUST always be <= clarityThreshold:
-	// decaying strings produce noisier signals (lower RMS → worse SNR),
-	// so the clarity gate must be more permissive when the string is quiet,
-	// not stricter. Inverted values cause valid quiet-tail frames to be
-	// rejected, fragmenting the stability timer and requiring many plucks.
-	//
-	// bass:    8192 FFT resolves E1(41Hz) cleanly; long sustain warrants
-	//          1500ms hold. Low strings have heavy overtone content so
-	//          decay threshold is relaxed to match guitar's tuned value.
-	// guitar:  confirmed via session logs — 0.80 decay threshold accepts
-	//          quiet-tail frames at 0.83-0.91 while rejecting noise at ≤0.76.
-	// ukulele: nylon strings, short sustain; quiet tail is brief but noisy.
-	// violin:  bowed, no sharp attack; clarity drops fast after bow lift.
-	bass: {
-		primaryFftSize: 8192,
-		stableMs: 1500,
-		clarityThreshold: 0.93,
-		decayClarityThreshold: 0.82,
-	},
-	guitar: {
-		primaryFftSize: 2048,
-		stableMs: 1100,
-		clarityThreshold: 0.92,
-		decayClarityThreshold: 0.8,
-	},
-	ukulele: {
-		primaryFftSize: 2048,
-		stableMs: 800,
-		clarityThreshold: 0.85,
-		decayClarityThreshold: 0.75,
-	},
-	violin: {
-		primaryFftSize: 2048,
-		stableMs: 600,
-		clarityThreshold: 0.8,
-		decayClarityThreshold: 0.7,
-	},
+	bass: { stableMs: 1200, clarityThreshold: 0.85, sustainClarity: 0.75 },
+	guitar: { stableMs: 1000, clarityThreshold: 0.85, sustainClarity: 0.75 },
+	ukulele: { stableMs: 700, clarityThreshold: 0.85, sustainClarity: 0.75 },
+	// Bow noise lowers the clarity of a perfectly steady note
+	violin: { stableMs: 600, clarityThreshold: 0.8, sustainClarity: 0.7 },
 }
 
 /** The configuration for `category`, guitar's for anything else (custom tunings, say). */
