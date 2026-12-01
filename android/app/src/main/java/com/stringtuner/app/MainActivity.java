@@ -1,4 +1,4 @@
-package com.accordatore.app;
+package com.stringtuner.app;
 
 import com.getcapacitor.BridgeActivity;
 

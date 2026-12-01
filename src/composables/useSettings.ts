@@ -1,8 +1,10 @@
 import { ref, watch } from 'vue'
 import { CONCERT_PITCH } from '../data/tunings'
-import { browserStorage } from '../services/storage'
+import { browserStorage, renameKey } from '../services/storage'
 
-const STORAGE_KEY = 'accordatore_settings'
+const STORAGE_KEY = 'string-tuner-settings'
+/** The key the settings had before it was renamed: anything saved there moves to STORAGE_KEY */
+const OLD_STORAGE_KEY = 'accordatore_settings'
 
 export type AppLanguage = 'en' | 'it' | 'zh'
 export type AppTheme = 'dark' | 'light'
@@ -41,6 +43,7 @@ function isReferencePitch(value: unknown): value is number {
 
 function load(): AppSettings {
 	try {
+		renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
 		const raw = browserStorage.get(STORAGE_KEY)
 		if (raw) {
 			const parsed = JSON.parse(raw) as Partial<AppSettings>

@@ -115,7 +115,7 @@ The tuner always knows which string it is listening for, and every stage is aime
 
 ### Measured on the virtual instrument (`npm test`)
 
-| | |
+| Measurement | Result |
 |---|---|
 | Error on a held note | < 0.03 cent on guitar; < 0.2 cent in a noisy room (< 0.5 on ukulele) |
 | First reading after a pluck | 80–220 ms on guitar, already within half a cent; 0.15–0.36 s on bass |

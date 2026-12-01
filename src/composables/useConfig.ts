@@ -1,9 +1,14 @@
 import { computed, readonly, ref, watch } from 'vue'
 import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
-import { browserStorage } from '../services/storage'
+import { browserStorage, renameKey } from '../services/storage'
 import { useSettings } from './useSettings'
 
-const STORAGE_KEY = 'accordatore_config'
+const STORAGE_KEY = 'string-tuner-config'
+/**
+ * The key the config had before it was renamed: anything saved there, custom tunings included,
+ * moves to STORAGE_KEY
+ */
+const OLD_STORAGE_KEY = 'accordatore_config'
 
 export interface AppConfig {
 	selectedTuningId: string
@@ -12,6 +17,7 @@ export interface AppConfig {
 
 function loadFromStorage(): AppConfig {
 	try {
+		renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
 		const raw = browserStorage.get(STORAGE_KEY)
 		if (raw) {
 			const parsed = JSON.parse(raw) as Partial<AppConfig>

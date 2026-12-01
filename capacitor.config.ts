@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-	appId: 'com.accordatore.app',
+	appId: 'com.stringtuner.app',
 	appName: 'String Tuner',
 	webDir: 'dist',
 	plugins: {
