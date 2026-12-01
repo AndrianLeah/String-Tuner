@@ -112,7 +112,7 @@ describe('SettingsMenu', () => {
 	const { settings, setReferencePitch } = useSettings()
 	const open = () => mount(SettingsMenu, { global: { plugins: [i18n] }, attachTo: document.body })
 	const savedPitch = () =>
-		JSON.parse(localStorage.getItem('accordatore_settings') ?? '{}').referencePitch
+		JSON.parse(localStorage.getItem('string-tuner-settings') ?? '{}').referencePitch
 
 	beforeEach(() => {
 		i18n.global.locale.value = 'en'

@@ -1,19 +1,24 @@
 // @vitest-environment happy-dom
 /**
- * The settings saved under 'accordatore_settings', here the reference pitch (A4). The module keeps
+ * The settings saved under 'string-tuner-settings', here the reference pitch (A4). The module keeps
  * one copy of the settings, read when it is first imported, so each test imports it afresh after
  * putting what it needs in the storage.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-const KEY = 'accordatore_settings'
+const KEY = 'string-tuner-settings'
+/** Where the settings were saved before the key was renamed */
+const OLD_KEY = 'accordatore_settings'
 
-/** The settings module as the app starts with `stored` saved (a raw string is saved as it is) */
-async function startWith(stored?: unknown) {
+/**
+ * The settings module as the app starts with `stored` saved under `key` (a raw string is saved as
+ * it is)
+ */
+async function startWith(stored?: unknown, key = KEY) {
 	localStorage.clear()
 	if (stored !== undefined) {
-		localStorage.setItem(KEY, typeof stored === 'string' ? stored : JSON.stringify(stored))
+		localStorage.setItem(key, typeof stored === 'string' ? stored : JSON.stringify(stored))
 	}
 	vi.resetModules()
 	return import('./useSettings')
@@ -57,6 +62,30 @@ describe('reference pitch when the app starts', () => {
 	it('is 440 Hz when the saved settings are corrupt', async () => {
 		const { loadSettings } = await startWith('{"theme": "light", "refer')
 		expect(loadSettings().referencePitch).toBe(440)
+	})
+})
+
+describe('settings saved under the old key', () => {
+	it('move to the new key, every setting kept', async () => {
+		const old = { theme: 'light', language: 'it', referencePitch: 442 }
+		const { loadSettings } = await startWith(old, OLD_KEY)
+		expect(loadSettings()).toEqual(old)
+		expect(saved()).toEqual(old)
+		expect(localStorage.getItem(OLD_KEY)).toBeNull()
+	})
+
+	it('give way to settings already saved under the new key', async () => {
+		const newer = { theme: 'dark', language: 'en', referencePitch: 444 }
+		localStorage.clear()
+		localStorage.setItem(
+			OLD_KEY,
+			JSON.stringify({ theme: 'light', language: 'it', referencePitch: 436 }),
+		)
+		localStorage.setItem(KEY, JSON.stringify(newer))
+		vi.resetModules()
+		const { loadSettings } = await import('./useSettings')
+		expect(loadSettings()).toEqual(newer)
+		expect(localStorage.getItem(OLD_KEY)).toBeNull()
 	})
 })
 

@@ -1,160 +1,160 @@
-# String Tuner — mockup "Liquid Glass" (v2)
+# String Tuner — "Liquid Glass" mockup (v2)
 
-Redesign dell'interfaccia in stile *liquid glass*: tono **giocoso**, vetro usato **con tatto**, regole prese dalle Human Interface Guidelines di Apple. L'app lo implementa come design system in [`src/ui`](../src/ui/README.md).
+A *liquid glass* redesign of the interface: a **playful** tone, glass used **with restraint**, rules taken from Apple's Human Interface Guidelines. The app implements it as a design system in [`src/ui`](../src/ui/README.md).
 
-| File | Contenuto | Su git |
+| File | Contents | In Git |
 | --- | --- | --- |
-| `string-tuner-liquid-glass.figcraft` | Documento FigCraft con 4 pagine: **Cover**, **Foundations** (scuro e chiaro), **Dark** (12 frame), **Light** (12 frame) | Sì, con Git LFS |
-| `tokens/` | Le variabili del documento (Theme, Spacing, Radius, Size) esportate da FigCraft: `variables.json` si reimporta, `variables.css` è la versione CSS | Sì |
-| `background/` | Sfondo "Corde in risonanza": sorgente VectorCraft (`string-tuner-background.vectorcraft`) e PNG 2000×2000 scuro/chiaro | Sì, con Git LFS |
-| `png/foundations-*.png` | Le tavole delle fondamenta: colori, livelli, spaziature, raggi, tipografia, stati dei controlli | Sì, con Git LFS |
-| `png/` (il resto) | Un PNG per ogni schermata (telefoni a 2×, tablet, desktop a 1×) | No: si riesportano dal file FigCraft |
+| `string-tuner-liquid-glass.figcraft` | FigCraft document with 4 pages: **Cover**, **Foundations** (dark and light), **Dark** (12 frames), **Light** (12 frames) | Yes, with Git LFS |
+| `tokens/` | The document's variables (Theme, Spacing, Radius, Size) exported from FigCraft: `variables.json` can be imported again, `variables.css` is the CSS version | Yes |
+| `background/` | The "Strings in resonance" background: VectorCraft source (`string-tuner-background.vectorcraft`) and 2000×2000 dark/light PNGs | Yes, with Git LFS |
+| `png/foundations-*.png` | The foundations boards: colours, layers, spacing, radii, typography, control states | Yes, with Git LFS |
+| `png/` (the rest) | One PNG per screen (phones at 2×, tablet and desktop at 1×) | No: export them again from the FigCraft file |
 
-Per aprirlo: FigCraft → *Open* → `mockup/string-tuner-liquid-glass.figcraft`. Dopo un clone servono `git lfs install` e `git lfs pull` per avere i file veri al posto dei puntatori.
+To open it: FigCraft → *Open* → `mockup/string-tuner-liquid-glass.figcraft`. After a clone, run `git lfs install` and `git lfs pull` to get the real files instead of the pointers.
 
-**Dal design al codice.** Se cambia un colore, una spaziatura o un raggio nel file FigCraft, riesporta le variabili in `tokens/` e riporta il valore in `src/ui/styles/tokens.css`. Lo sfondo dell'app è `src/assets/background/resonance-*.avif` (con `.jpg` di riserva), ricavato dai PNG di `background/` a 1600 px.
+**From design to code.** If a colour, a spacing or a radius changes in the FigCraft file, export the variables to `tokens/` again and copy the value into `src/ui/styles/tokens.css`. The app's background is `src/assets/background/resonance-*.avif` (with a `.jpg` fallback), made from the PNGs in `background/` at 1600 px.
 
 ---
 
-## Cosa è cambiato rispetto alla v1 e perché
+## What changed from v1, and why
 
-Le regole vengono da HIG → *Materials*, *Color*, *Buttons*, *Layout*, *Accessibility* e da *Adopting Liquid Glass*.
+The rules come from the HIG → *Materials*, *Color*, *Buttons*, *Layout*, *Accessibility* and from *Adopting Liquid Glass*.
 
-| Problema v1 | Regola Apple | Soluzione v2 |
+| v1 problem | Apple rule | v2 solution |
 | --- | --- | --- |
-| Vetro ovunque: anello, misuratore, card, chip, ago | "Don't use Liquid Glass in the content layer", "use it sparingly" | Vetro solo su **4 controlli**: pillola dell'accordatura, impostazioni, traccia dei chip, Start/Stop. Anello, misuratore e card usano un **materiale standard** (blur + velo, senza rifrazione né riflesso). |
-| Vetro sopra vetro (chip dentro card, ago-lente dentro misuratore, schede dentro fogli) | "Avoid layering Liquid Glass elements on top of each other" | I chip stanno in **una sola traccia di vetro**. Dentro i fogli si usano tracce e righe piene. L'ago è una capsula piena. |
-| Viola con 5 significati (chip bloccato, "Tune up", scheda attiva, Start, preset scelto) | "Avoid using the same color to mean different things" | **Un colore = un significato** (vedi sotto). Schede e opzioni attive diventano segmenti neutri (bianco/grigio), come i segmented control di iOS. |
-| Stop rosso pieno | Il rosso è il ruolo *destructive*; un solo bottone prominente per vista | Stop è un **bottone di vetro neutro**. Start è l'unico prominente (vetro colorato viola). Il rosso resta solo per gli errori. |
-| Tema chiaro "fangoso": aurora satura sotto vetro al 55 % | Il vetro prende il colore dal contenuto; controlli monocromatici su sfondi colorati | Sfondo chiaro pastello, vetro bianco più pulito, etichette nere/grigie. Il colore compare solo per gli stati. |
-| Stato "accordato" comunicato solo dal verde | "Convey information with more than color alone" | Ai chip accordati si aggiunge una **✓**. Il fuori tono ha sempre la **freccia** e il testo. |
-| Mancavano gli stati dei bottoni | "Always include a press state", minimo 44×44 pt | Matrice completa: default, hover, pressed, focus, disabled, selected/loading (pagina Foundations). |
+| Glass everywhere: ring, meter, card, chips, needle | "Don't use Liquid Glass in the content layer", "use it sparingly" | Glass on **4 controls** only: the tuning pill, settings, the chip track, Start/Stop. The ring, the meter and the card use a **standard material** (blur + veil, no refraction or specular highlight). |
+| Glass on glass (chips inside a card, a lens needle inside the meter, tabs inside sheets) | "Avoid layering Liquid Glass elements on top of each other" | The chips sit in **a single glass track**. Inside sheets, tracks and rows are solid. The needle is a solid capsule. |
+| Purple with 5 meanings (locked chip, "Tune up", active tab, Start, chosen preset) | "Avoid using the same color to mean different things" | **One colour = one meaning** (see below). Active tabs and options become neutral segments (white/grey), like the segmented controls of iOS. |
+| A solid red Stop | Red is the *destructive* role; one prominent button per view | Stop is a **neutral glass button**. Start is the only prominent one (purple tinted glass). Red is kept for errors. |
+| A "muddy" light theme: a saturated aurora under 55% glass | Glass takes its colour from the content; monochrome controls on colourful backgrounds | A pastel light background, cleaner white glass, black/grey labels. Colour only appears for states. |
+| The "in tune" state shown by green alone | "Convey information with more than color alone" | Tuned chips get a **✓**. Off pitch always has the **arrow** and the text. |
+| No button states | "Always include a press state", at least 44×44 pt | A complete matrix: default, hover, pressed, focus, disabled, selected/loading (Foundations page). |
 
-## Tono giocoso, con tatto
+## A playful tone, with restraint
 
-- **Sfondo "Corde in risonanza"**, disegnato in VectorCraft.
-  - Sei nastri morbidi vibrano come corde pizzicate: onde stazionarie fissate ai bordi, con spessori diversi come le corde di una chitarra.
-  - Colori: viola, ciano, corallo, lavanda, verde, blu, sopra un campo di colore sfocato.
-  - Alcune corde sono sfocate per dare profondità.
-  - È a tema e dà al vetro qualcosa di ricco da rifrangere.
-  - Una **velatura radiale** (`bg/calm`) calma il centro, dove stanno anello e testi, così la leggibilità a riposo è garantita (HIG). I bordi restano vivaci.
-- **Font arrotondato**: Nunito, nota in ExtraBold, capsule e raggi generosi.
-- Dettagli: la "testina" luminosa dell'arco (come il pallino dell'icona), la ✓ sui chip, lo stato finale con anello verde chiuso.
+- **The "Strings in resonance" background**, drawn in VectorCraft.
+  - Six soft ribbons vibrate like plucked strings: standing waves pinned at the edges, of different thicknesses like the strings of a guitar.
+  - Colours: purple, cyan, coral, lavender, green, blue, over a blurred field of colour.
+  - Some strings are blurred to add depth.
+  - It fits the theme and gives the glass something rich to refract.
+  - A **radial veil** (`bg/calm`) calms the centre, where the ring and the text sit, so legibility at rest is guaranteed (HIG). The edges stay lively.
+- **A rounded font**: Nunito, the note in ExtraBold, capsules and generous radii.
+- Details: the glowing "head" of the arc (like the dot of the icon), the ✓ on the chips, the final state with a closed green ring.
 
-## Colore: un significato per colore
+## Colour: one meaning per colour
 
-Tutti i colori sono variabili della collezione **Theme** (modalità Dark / Light). I frame *Light* sono gli stessi dei *Dark* con la modalità cambiata.
+All colours are variables of the **Theme** collection (Dark / Light modes). The *Light* frames are the *Dark* ones with the mode switched.
 
-| Ruolo | Token | Scuro / Chiaro | Uso |
+| Role | Token | Dark / Light | Use |
 | --- | --- | --- | --- |
-| Accento viola | `accent`, `accent/fill`, `accent/tint` | `#C4B1FF`·`#7C5CFA` / `#6A4FE0` | Selezione e azione primaria: Start, corda bloccata, preset scelto, focus da tastiera |
-| Verde | `green`, `green/tint`, `green/glow` | `#30D158` / `#0B7F38` | Intonato: arco, ago in banda, chip accordati, "Hold steady…", "All strings in tune!" |
-| Arancione | `warn`, `warn/tint` | `#FF9230` / `#B84D00` | Fuori tono: "Tune up" / "Tune down" (con freccia), nota e ago |
-| Rosso | `error` | `#FF6165` / `#D70015` | Solo errori, per esempio il permesso del microfono negato |
-| Neutri | `text/primary`, `text/secondary`, `text/tertiary` | bianco o nero con opacità decrescenti | Tutto il resto. I controlli in vetro sono monocromatici |
-| Materiali | `glass/fill`, `glass/sheet`, `material/thin`, `fill/secondary`, `fill/tertiary`, `separator` | — | Vetro dei controlli, vetro dei fogli, materiale del contenuto, tracce, righe |
+| Purple accent | `accent`, `accent/fill`, `accent/tint` | `#C4B1FF`·`#7C5CFA` / `#6A4FE0` | Selection and the primary action: Start, the locked string, the chosen preset, keyboard focus |
+| Green | `green`, `green/tint`, `green/glow` | `#30D158` / `#0B7F38` | In tune: the arc, the needle in the band, tuned chips, "Hold steady…", "All strings in tune!" |
+| Orange | `warn`, `warn/tint` | `#FF9230` / `#B84D00` | Off pitch: "Tune up" / "Tune down" (with the arrow), the note and the needle |
+| Red | `error` | `#FF6165` / `#D70015` | Errors only, for example a denied microphone permission |
+| Neutrals | `text/primary`, `text/secondary`, `text/tertiary` | white or black at decreasing opacities | Everything else. The glass controls are monochrome |
+| Materials | `glass/fill`, `glass/sheet`, `material/thin`, `fill/secondary`, `fill/tertiary`, `separator` | — | Control glass, sheet glass, the content material, tracks, rows |
 
-- Verde e arancione partono dai colori di sistema Apple (2025). Nel tema chiaro sono scuriti per i testi piccoli.
-- I testi secondari e terziari chiari sono all'85 % e al 70 %, invece del 60 % di sistema.
-- L'obiettivo è il minimo HIG/WCAG AA: **4,5:1** fino a 17 pt, **3:1** per testi grandi, in grassetto o per la grafica. I valori sono stimati, non misurati: vanno verificati con Accessibility Inspector sul dispositivo.
+- Green and orange start from Apple's system colours (2025). In the light theme they are darkened for small text.
+- Light secondary and tertiary text is at 85% and 70%, instead of the system's 60%.
+- The target is the HIG/WCAG AA minimum: **4.5:1** up to 17 pt, **3:1** for large or bold text and for graphics. The values are estimated, not measured: check them with Accessibility Inspector on a device.
 
-## Livelli
+## Layers
 
-1. **Sfondo**: l'illustrazione più la velatura.
-2. **Contenuto** (materiale standard): lente dell'anello, misuratore, card su tablet e desktop.
-3. **Controlli** (Liquid Glass): pillola dell'accordatura, impostazioni, traccia dei chip, Start/Stop. Ombra morbida, bordo speculare 1 px (`Glass/Edge`), effetto Glass (`Glass/Control`).
-4. **Fogli** (Liquid Glass *regular*, più opaco perché pieno di testo): selettore e impostazioni. Dentro solo tracce e righe piene.
+1. **Background**: the illustration plus the veil.
+2. **Content** (standard material): the lens of the ring, the meter, the card on tablet and desktop.
+3. **Controls** (Liquid Glass): the tuning pill, settings, the chip track, Start/Stop. A soft shadow, a 1 px specular rim (`Glass/Edge`), the Glass effect (`Glass/Control`).
+4. **Sheets** (Liquid Glass *regular*, more opaque because they are full of text): the selector and settings. Inside, only solid tracks and rows.
 
-## Sistema di spaziatura (griglia da 4 pt)
+## Spacing system (4 pt grid)
 
-Collezione di variabili **Spacing**, collegata a gap e padding dei frame.
+The **Spacing** variable collection, bound to the gaps and padding of the frames.
 
-| Token | pt | Uso |
+| Token | pt | Use |
 | --- | --- | --- |
-| `space/1` | 4 | Margine interno della selezione dentro una traccia (chip, segmenti) |
-| `space/2` | 8 | Icona–testo, gruppi stretti, righe della lista |
-| `space/3` | 12 | Tra controlli con bordo (HIG: ~12 pt), anello → info → suggerimento |
-| `space/4` | 16 | Padding di controlli, fogli e righe; misuratore → pulsante |
-| `space/5` | 20 | Margine laterale iPhone |
-| `space/6` | 24 | Tra gruppi ed elementi senza bordo (HIG: ~24 pt) |
-| `space/8` | 32 | Tra sezioni; padding della card tablet; margine iPad |
-| `space/10` | 40 | Padding della card desktop |
-| `space/12` | 48 | Tra colonne (anello \| controlli) |
-| `space/16` | 64 | Respiro sulle pagine desktop |
+| `space/1` | 4 | Inset of a selection inside a track (chips, segments) |
+| `space/2` | 8 | Icon–label, tight groups, list rows |
+| `space/3` | 12 | Between bezelled controls (HIG: ~12 pt), ring → info → hint |
+| `space/4` | 16 | Padding of controls, sheets and rows; meter → button |
+| `space/5` | 20 | iPhone side margin |
+| `space/6` | 24 | Between groups and borderless elements (HIG: ~24 pt) |
+| `space/8` | 32 | Between sections; tablet card padding; iPad margin |
+| `space/10` | 40 | Desktop card padding |
+| `space/12` | 48 | Between columns (ring \| controls) |
+| `space/16` | 64 | Breathing room on desktop pages |
 
-Le aree sicure (notch, Dynamic Island, indicatore home) **si sommano** ai margini.
+Safe areas (notch, Dynamic Island, home indicator) **add to** the margins.
 
-**Raggi** (collezione *Radius*, regola concentrica: raggio interno = raggio esterno − margine interno):
+**Radii** (*Radius* collection, concentric rule: inner radius = outer radius − inset):
 
-| Token | pt | Uso |
+| Token | pt | Use |
 | --- | --- | --- |
-| `radius/lg` | 20 | Chip dentro la traccia |
-| `radius/xl` | 24 | Traccia dei chip (24 − 4 = 20), righe della lista (foglio 40 − padding 16) |
-| `radius/2xl` | 32 | Misuratore |
-| `radius/sheet` | 40 | Fogli e card (angolo del telefono ~48 − 8 di margine) |
-| `radius/capsule` | 999 | Pillole, bottoni, suggerimenti |
+| `radius/lg` | 20 | Chips inside the track |
+| `radius/xl` | 24 | The chip track (24 − 4 = 20), list rows (sheet 40 − padding 16) |
+| `radius/2xl` | 32 | Meter |
+| `radius/sheet` | 40 | Sheets and cards (the phone's corner ~48 − an 8 margin) |
+| `radius/capsule` | 999 | Pills, buttons, hints |
 
-**Dimensioni** (collezione *Size*): `size/hit-min` 44, `size/control-lg` 52 (pillola, impostazioni), `size/control-xl` 60 (Start/Stop). Icone 16 / 20 / 24.
+**Sizes** (*Size* collection): `size/hit-min` 44, `size/control-lg` 52 (pill, settings), `size/control-xl` 60 (Start/Stop). Icons 16 / 20 / 24.
 
-## Tipografia
+## Typography
 
-Font: **Nunito** (Google Fonts, licenza SIL OFL), arrotondato e giocoso. Si può includere nell'app e rende uguale su iOS, Android e web. È un font variabile (pesi 200–900); nei mockup si usano Medium, SemiBold, Bold ed ExtraBold.
+Font: **Nunito** (Google Fonts, SIL OFL licence), rounded and playful. It can ship with the app and renders the same on iOS, Android and the web. It is a variable font (weights 200–900); the mockups use Medium, SemiBold, Bold and ExtraBold.
 
-Scala ispirata a Dynamic Type:
+A scale modelled on Dynamic Type:
 
-- Display 112 / ~150 / ~175 ExtraBold: la nota.
-- Title 28 Bold, Headline 17 SemiBold, Callout 16, Subhead 15, Footnote 13, Caption 12 / 11 (il minimo di iOS).
-- Cifre tabellari per Hz e cent. In Nunito lo sono già di default: non ha la funzione `tnum`, ma le cifre hanno tutte la stessa larghezza.
-- Con testo grande barre e chip vanno a capo invece di tagliarsi.
+- Display 112 / ~150 / ~175 ExtraBold: the note.
+- Title 28 Bold, Headline 17 SemiBold, Callout 16, Subhead 15, Footnote 13, Caption 12 / 11 (the iOS minimum).
+- Tabular digits for Hz and cents. Nunito's digits are tabular by default: it has no `tnum` feature, but all its digits have the same width.
+- With large text, bars and chips wrap instead of being cut off.
 
-## Stati dei controlli
+## Control states
 
-La matrice completa è nella pagina **Foundations**: righe Primario (Start), Secondario (Stop), Icona (impostazioni), Chip corda, Segmento, Stepper (diapason), Riga lista.
+The complete matrix is on the **Foundations** page, in the rows Primary (Start), Secondary (Stop), Icon (settings), String chip, Segment, Stepper (reference pitch) and List row.
 
-Lo **stepper** è il primo componente del file: il set `stepper`, con le varianti `State=Default`, `Hover`, `Pressed`, `Focus` e `Disabled`, sta nella riga Stepper della tavola scura. La tavola chiara e i fogli Impostazioni ne usano istanze. È − e + attorno al valore, nella traccia grigia del segmented control (`fill/secondary`, `space/1`, bottoni da 44 con `radius/capsule`). Le icone `icon/minus` e `icon/plus` sono disegnate sulla griglia da 24 come `icon/x` (tratto 2) e ridotte a 20 nello stepper, come le disegna l'app.
+The **stepper** is the first component of the file: the `stepper` set, with the variants `State=Default`, `Hover`, `Pressed`, `Focus` and `Disabled`, sits in the Stepper row of the dark board. The light board and the Settings sheets use instances of it. It is − and + around the value, in the grey track of the segmented control (`fill/secondary`, `space/1`, 44 buttons with `radius/capsule`). The `icon/minus` and `icon/plus` icons are drawn on the 24 grid like `icon/x` (stroke 2) and scaled down to 20 in the stepper, as the app draws them.
 
-| Stato | Resa |
+| State | Rendering |
 | --- | --- |
-| Default | Come nei frame |
-| Hover (puntatore iPad, Mac, web) | Velo `state/hover` |
-| Pressed | Velo `state/pressed` e leggero ingrandimento: il vetro "si gonfia e si illumina" al tocco |
-| Focus (tastiera) | Anello viola da 3 pt |
-| Disabled | Perde il colore e scende al 40 %. È lo stato dei chip quando non si ascolta, come nell'app di oggi. Nello stepper scende solo il bottone al limite (436 o 445 Hz) |
-| Selected | Chip bloccato viola, chip accordato verde con ✓, segmento bianco/grigio, riga con velo viola e ✓ |
-| Loading | Start mostra un indicatore di attività ("Starting…") mentre si chiede il permesso del microfono, come suggerisce l'HIG |
+| Default | As in the frames |
+| Hover (pointer on iPad, Mac, web) | The `state/hover` veil |
+| Pressed | The `state/pressed` veil and a slight enlargement: the glass "swells and lights up" on touch |
+| Focus (keyboard) | A 3 pt purple ring |
+| Disabled | Loses its colour and drops to 40%. It is the state of the chips while the tuner is not listening, as in today's app. In the stepper only the button at the limit (436 or 445 Hz) drops |
+| Selected | A purple locked chip, a green tuned chip with ✓, a white/grey segment, a row with a purple veil and ✓ |
+| Loading | Start shows an activity indicator ("Starting…") while the microphone permission is requested, as the HIG suggests |
 
-## Layout per dimensione
+## Layout by size
 
-| Dimensione | Layout |
+| Size | Layout |
 | --- | --- |
-| **Telefono verticale** 390×844 | Una colonna, margini 20: barra → traccia dei chip → anello 260 con info e suggerimento → misuratore → Start/Stop in basso, vicino al pollice. Selettore e Impostazioni sono fogli di vetro flottanti (margine 8, raggio 40). |
-| **Telefono orizzontale** 844×390 | Due colonne (margini laterali 56 per notch e Dynamic Island): a sinistra barra, chip, misuratore e pulsante; a destra l'anello 220 con info e suggerimento. Il selettore diventa un foglio largo con lista su 2 colonne. |
-| **Tablet verticale** 820×1180 | Card di materiale centrata (560, padding 32). Anello 325. |
-| **Tablet orizzontale** 1180×820 | Card larga a due zone: anello ≈350 a sinistra; chip, misuratore e pulsante a destra (gap 48). |
-| **Desktop** 1440×900 | Come il tablet orizzontale ma più ampio (card 1120, padding 40, anello ≈400). Il selettore diventa una finestra di dialogo centrata con lista su 2 colonne. |
+| **Phone, portrait** 390×844 | One column, 20 margins: bar → chip track → 260 ring with info and hint → meter → Start/Stop at the bottom, near the thumb. The selector and Settings are floating glass sheets (8 margin, 40 radius). |
+| **Phone, landscape** 844×390 | Two columns (56 side margins for the notch and the Dynamic Island): on the left the bar, chips, meter and button; on the right the 220 ring with info and hint. The selector becomes a wide sheet with a list in 2 columns. |
+| **Tablet, portrait** 820×1180 | A centred material card (560, padding 32). A 325 ring. |
+| **Tablet, landscape** 1180×820 | A wide card with two areas: a ≈350 ring on the left; chips, meter and button on the right (gap 48). |
+| **Desktop** 1440×900 | Like the landscape tablet, but wider (card 1120, padding 40, ring ≈400). The selector becomes a centred dialog with a list in 2 columns. |
 
-## Frame (pagine Dark e Light)
+## Frames (Dark and Light pages)
 
-Per ogni frame scuro c'è il gemello chiaro (`-light-` al posto di `-dark-`), con lo stesso nome del PNG in `png/`.
+Every dark frame has a light twin (`-light-` instead of `-dark-`), named like its PNG in `png/`.
 
-| Frame | Cosa mostra |
+| Frame | What it shows |
 | --- | --- |
-| `main-dark-phone-portrait-idle` | Inattivo: chip disabilitati, nota grigia, ago neutro al centro, **Start** prominente |
-| `main-dark-phone-portrait-too-low` | Troppo basso: A2 bloccata, nota arancione, "Tune up" con freccia, ago a −30¢, 108.1 Hz |
-| `main-dark-phone-portrait-in-tune` | Intonata: D3 bloccata, arco al 65 %, "Hold steady…", ago a +2¢ nella banda verde |
-| `main-dark-phone-portrait-all-tuned` | Tutte accordate: chip verdi con ✓, anello chiuso con spunta, "All strings in tune!" (senza misuratore e pulsante, come oggi) |
-| `selector-dark-phone-portrait` | Foglio delle accordature: segmenti, ricerca, preset |
-| `settings-dark-phone-portrait` | Foglio Impostazioni: tema, lingua, diapason (stepper "A4 = 440 Hz") |
-| `main-dark-phone-landscape` / `selector-dark-phone-landscape` | Orizzontale: anello affiancato al misuratore; lista su 2 colonne |
-| `main-dark-tablet-portrait` / `main-dark-tablet-landscape` | Card su materiale, una o due zone |
-| `main-dark-desktop` / `selector-dark-desktop` | Card a due zone; selettore in una finestra di dialogo |
-| `cover` | Icona, concetto e anteprima dei due temi |
-| `foundations-dark` / `foundations-light` | Colori, livelli, spacing, raggi, dimensioni, tipografia, stati dei controlli |
+| `main-dark-phone-portrait-idle` | Idle: disabled chips, a grey note, the needle neutral in the centre, a prominent **Start** |
+| `main-dark-phone-portrait-too-low` | Too low: A2 locked, an orange note, "Tune up" with the arrow, the needle at −30¢, 108.1 Hz |
+| `main-dark-phone-portrait-in-tune` | In tune: D3 locked, the arc at 65%, "Hold steady…", the needle at +2¢ in the green band |
+| `main-dark-phone-portrait-all-tuned` | All in tune: green chips with ✓, a closed ring with a tick, "All strings in tune!" (no meter or button, as today) |
+| `selector-dark-phone-portrait` | The tunings sheet: segments, search, presets |
+| `settings-dark-phone-portrait` | The Settings sheet: theme, language, reference pitch (the "A4 = 440 Hz" stepper) |
+| `main-dark-phone-landscape` / `selector-dark-phone-landscape` | Landscape: the ring beside the meter; a list in 2 columns |
+| `main-dark-tablet-portrait` / `main-dark-tablet-landscape` | A card on the material, with one or two areas |
+| `main-dark-desktop` / `selector-dark-desktop` | A card with two areas; the selector in a dialog |
+| `cover` | The icon, the concept and a preview of both themes |
+| `foundations-dark` / `foundations-light` | Colours, layers, spacing, radii, sizes, typography, control states |
 
-## Note
+## Notes
 
-- **Font.** Nella prima versione v2 c'era SF Pro Rounded, ma la sua licenza vale solo per piattaforme Apple. Ora tutti i testi sono in **Nunito** (OFL), con i pesi equivalenti (Heavy → ExtraBold). In Capacitor si include come file del progetto (per esempio con `@fontsource/nunito`): non serve una CDN. Chi apre il file `.figcraft` su un'altra macchina deve avere Nunito installato.
-- **"Tune down"** usa la stessa pillola arancione di "Tune up", con la freccia verso il basso. Non ha un frame dedicato.
-- **Non ancora disegnate:** le varianti per *Aumenta contrasto* e *Riduci trasparenza*, che Apple chiede per i colori personalizzati. I token sono pronti per aggiungere una modalità.
-- **Numerazione delle corde.** I mockup usano 1 = E4 … 6 = E2, come l'app.
-- Il file VectorCraft dello sfondo pesa circa 24 MB per via delle cache delle sfocature.
+- **Font.** The first v2 used SF Pro Rounded, but its licence covers Apple platforms only. All text is now in **Nunito** (OFL), with the equivalent weights (Heavy → ExtraBold). In Capacitor it ships as a file of the project (for example with `@fontsource/nunito`): no CDN is needed. Opening the `.figcraft` file on another machine needs Nunito installed there.
+- **"Tune down"** uses the same orange pill as "Tune up", with the arrow pointing down. It has no frame of its own.
+- **Not drawn yet:** the variants for *Increase Contrast* and *Reduce Transparency*, which Apple asks for when an app uses custom colours. The tokens are ready for another mode.
+- **String numbering.** The mockups use 1 = E4 … 6 = E2, as the app does.
+- The VectorCraft file of the background weighs about 24 MB because of its blur caches.

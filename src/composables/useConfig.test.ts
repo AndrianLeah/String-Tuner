@@ -74,3 +74,20 @@ describe('activeTuning', () => {
 		expect(tunings).not.toHaveBeenCalled()
 	})
 })
+
+describe('a config saved under the old key', () => {
+	it('moves to the new key, custom tunings included', async () => {
+		const mine = { ...preset('std6'), id: 'custom-mine', name: 'Mine' }
+		const old = { selectedTuningId: 'custom-mine', customTunings: [mine] }
+		localStorage.clear()
+		localStorage.setItem('accordatore_config', JSON.stringify(old))
+		vi.resetModules()
+		const { useConfig: startedConfig } = await import('./useConfig')
+
+		const { config, activeTuning } = startedConfig()
+		expect(config.value).toEqual(old)
+		expect(activeTuning.value.name).toBe('Mine')
+		expect(localStorage.getItem('accordatore_config')).toBeNull()
+		expect(JSON.parse(localStorage.getItem('string-tuner-config') ?? 'null')).toEqual(old)
+	})
+})

@@ -74,7 +74,9 @@ try {
 	// English, dark, A4 = 440 Hz
 	await page.goto(app)
 	const settings = { theme: 'dark', language: 'en', referencePitch: 440 }
-	await page.evaluate(`localStorage.setItem('accordatore_settings', '${JSON.stringify(settings)}')`)
+	await page.evaluate(
+		`localStorage.setItem('string-tuner-settings', '${JSON.stringify(settings)}')`,
+	)
 	await page.goto(app)
 	await page.evaluate('document.fonts.ready.then(() => true)')
 	await sleep(1500) // the pieces rise into place
