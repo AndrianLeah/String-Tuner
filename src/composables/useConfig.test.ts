@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * The active tuning follows the reference pitch (A4) of the settings. useTuner starts again from
- * the first string when it is given a new tuning object while listening (see useTuner.test.ts,
- * "changing tuning while listening"), so a new object here is what re-aims a running tuner.
+ * the first string of a new tuning object, aimed at its frequencies (see useTuner.test.ts,
+ * "changing tuning › to another reference pitch"), so a new object here re-aims a running tuner.
  */
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
