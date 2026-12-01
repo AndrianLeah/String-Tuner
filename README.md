@@ -40,6 +40,8 @@ A chromatic instrument tuner that runs in the browser and on Android. It listens
   </tr>
 </table>
 
+The pictures are taken from the running app. [`scripts/screenshots`](scripts/screenshots/README.md) makes them again (so far, the two sheets).
+
 ## Tech Stack
 
 - [Vue 3](https://vuejs.org/) + TypeScript
