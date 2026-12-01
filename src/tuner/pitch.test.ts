@@ -1,39 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { centsBetween, foldTowardTarget, isHarmonicOf, median } from './pitch'
+import { centsOff, frequencyAt, median } from './pitch'
 
 const E2 = 82.4069
 
-describe('centsBetween', () => {
+describe('centsOff', () => {
 	it('is 0 for the same frequency, ±1200 for an octave, ±100 for a semitone', () => {
-		expect(centsBetween(E2, E2)).toBe(0)
-		expect(centsBetween(E2 * 2, E2)).toBe(1200)
-		expect(centsBetween(E2 / 2, E2)).toBe(-1200)
-		expect(centsBetween(E2 * 2 ** (1 / 12), E2)).toBe(100)
+		expect(centsOff(E2, E2)).toBe(0)
+		expect(centsOff(E2 * 2, E2)).toBeCloseTo(1200, 9)
+		expect(centsOff(E2 / 2, E2)).toBeCloseTo(-1200, 9)
+		expect(centsOff(E2 * 2 ** (1 / 12), E2)).toBeCloseTo(100, 9)
 	})
 
-	it('rounds to the nearest cent', () => {
-		expect(centsBetween(E2 * 2 ** (7.4 / 1200), E2)).toBe(7)
-		expect(centsBetween(E2 * 2 ** (-7.6 / 1200), E2)).toBe(-8)
+	it('keeps fractions of a cent', () => {
+		expect(centsOff(E2 * 2 ** (0.25 / 1200), E2)).toBeCloseTo(0.25, 9)
+		expect(centsOff(E2 * 2 ** (-7.6 / 1200), E2)).toBeCloseTo(-7.6, 9)
 	})
 })
 
-describe('isHarmonicOf', () => {
-	it('recognises the 2nd to 6th harmonics, within 8%', () => {
-		for (const n of [2, 3, 4, 5, 6]) expect(isHarmonicOf(E2 * n, E2)).toBe(true)
-		expect(isHarmonicOf(E2 * 3 * 1.02, E2)).toBe(true)
-	})
-
-	it('does not count the fundamental, the 7th harmonic or notes in between', () => {
-		expect(isHarmonicOf(E2, E2)).toBe(false)
-		expect(isHarmonicOf(E2 * 7, E2)).toBe(false)
-		expect(isHarmonicOf(E2 * 2.5, E2)).toBe(false)
+describe('frequencyAt', () => {
+	it('is the inverse of centsOff', () => {
+		for (const cents of [-700, -12.5, 0, 3, 1200]) {
+			expect(centsOff(frequencyAt(cents, E2), E2)).toBeCloseTo(cents, 9)
+		}
 	})
 })
 
 describe('median', () => {
-	it('is the middle value, the upper middle one for an even count', () => {
+	it('is the middle value, the mean of the two middle ones for an even count', () => {
 		expect(median([3, 1, 2])).toBe(2)
-		expect(median([4, 1, 3, 2])).toBe(3)
+		expect(median([4, 1, 3, 2])).toBe(2.5)
 	})
 
 	it('ignores a single octave-error spike', () => {
@@ -44,25 +39,5 @@ describe('median', () => {
 		const input = [3, 1, 2]
 		median(input)
 		expect(input).toEqual([3, 1, 2])
-	})
-})
-
-describe('foldTowardTarget', () => {
-	it('brings a harmonic down to the fundamental', () => {
-		expect(foldTowardTarget(E2 * 2, E2)).toBeCloseTo(E2, 6)
-		expect(foldTowardTarget(E2 * 3, E2)).toBeCloseTo(E2, 6)
-	})
-
-	it('keeps a slightly sharp harmonic slightly sharp', () => {
-		const folded = foldTowardTarget(E2 * 2 * 2 ** (10 / 1200), E2)
-		expect(centsBetween(folded, E2)).toBe(10)
-	})
-
-	it('leaves a pitch near the target alone', () => {
-		expect(foldTowardTarget(E2 * 1.1, E2)).toBe(E2 * 1.1)
-	})
-
-	it('leaves a pitch that no division brings within 300 cents', () => {
-		expect(foldTowardTarget(E2 * 2.5, E2)).toBe(E2 * 2.5)
 	})
 })

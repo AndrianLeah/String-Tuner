@@ -2,13 +2,12 @@
  * useTuner — connects the tuning engine (src/tuner/engine.ts) to the microphone and to Vue.
  *
  * Audio capture is delegated to useAudioCapture, the analysis to the engine; this composable
- * feeds one to the other, mirrors the engine's state into read-only refs for the UI, steers
- * the low-pass filter to the string being tuned, and stops on its own once every string is
- * in tune.
+ * feeds one to the other, mirrors the engine's state into read-only refs for the UI, aims the
+ * capture at the string being tuned, and stops on its own once every string is in tune.
  */
 import { readonly, ref, watch, type Ref } from 'vue'
 import type { TuningPreset } from '../data/tunings'
-import { createTunerEngine, SIGNAL_HOLD_MS, type TunerHint } from '../tuner/engine'
+import { createTunerEngine, type TunerHint } from '../tuner/engine'
 import { createSessionLog } from '../tuner/sessionLog'
 import { useAudioCapture, type AudioFrame } from './useAudioCapture'
 
@@ -18,8 +17,7 @@ export type { TunerHint }
 const ALL_TUNED_RESET_MS = 2000
 
 export function useTuner(activeTuning: Ref<TuningPreset>) {
-	const { isCapturing, captureError, startCapture, stopCapture, setLowPassCutoff } =
-		useAudioCapture()
+	const { isCapturing, captureError, startCapture, stopCapture, setTarget } = useAudioCapture()
 
 	const log = createSessionLog()
 	let allTunedResetTimer: ReturnType<typeof setTimeout> | null = null
@@ -45,6 +43,9 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	const needleCents = ref<number | null>(null)
 	const signalClarity = ref(0)
 
+	/** The frequency the capture is listening around */
+	let aimedAt = 0
+
 	function sync() {
 		const d = engine.display
 		frequency.value = d.frequency
@@ -56,59 +57,35 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		lockedStringIndex.value = engine.lockedStringIndex
 		tunedStrings.value = engine.tunedStrings as Set<number>
 		allTuned.value = engine.allTuned
+		// Aim the capture at the string being tuned as soon as it changes, frame-exact
+		if (engine.targetFrequency !== aimedAt) {
+			aimedAt = engine.targetFrequency
+			setTarget(aimedAt)
+		}
 	}
 
-	watch(activeTuning, async (newVal, oldVal) => {
-		engine.setTuning(newVal)
-		if (isCapturing.value) {
-			// Category change requires restarting audio to apply a new FFT size
-			if (newVal.category !== oldVal?.category) {
-				stop()
-				await start()
-			} else {
-				resetState()
-			}
-		}
+	// Another tuning: its first string, its instrument's settings; listening carries on
+	watch(activeTuning, (next) => {
+		engine.setTuning(next)
+		resetState()
 	})
 
-	watch(lockedStringIndex, updateLpf)
-
-	function updateLpf() {
-		const tuningArr = activeTuning.value.tuning
-		const lockedFreq = tuningArr[Math.min(lockedStringIndex.value, tuningArr.length - 1)].frequency
-		setLowPassCutoff(Math.min(2000, Math.max(280, lockedFreq * 3)))
-	}
-
-	function resetState() {
-		engine.reset()
+	function clearAllTunedTimer() {
 		if (allTunedResetTimer !== null) {
 			clearTimeout(allTunedResetTimer)
 			allTunedResetTimer = null
 		}
-		clearSilenceTimer()
-		sync()
 	}
 
-	// Below its noise gate useAudioCapture sends no frames at all, so the engine's own
-	// latch-and-fade never runs in true silence. Blank the reading after the same hold time
-	// once frames stop coming; the engine's analysis state is left as it is.
-	let silenceTimer: ReturnType<typeof setTimeout> | null = null
-	function clearSilenceTimer() {
-		if (silenceTimer !== null) {
-			clearTimeout(silenceTimer)
-			silenceTimer = null
-		}
+	function resetState() {
+		engine.reset()
+		clearAllTunedTimer()
+		sync()
 	}
 
 	function processTick(frame: AudioFrame) {
 		engine.process(frame, performance.now())
 		sync()
-		clearSilenceTimer()
-		silenceTimer = setTimeout(() => {
-			silenceTimer = null
-			engine.clearDisplay()
-			sync()
-		}, SIGNAL_HOLD_MS)
 	}
 
 	/**
@@ -116,6 +93,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	 * If the string was already marked tuned, un-mark it so it gets re-checked.
 	 */
 	function selectString(index: number) {
+		clearAllTunedTimer()
 		engine.selectString(index)
 		sync()
 	}
@@ -128,12 +106,10 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 			`=== TUNER SESSION START === instrument=${activeTuning.value.category} tuning=${activeTuning.value.name}`,
 		)
 		log.add(
-			`cfg: fftSize=${cfg.primaryFftSize} stableMs=${cfg.stableMs} clarityThreshold=${cfg.clarityThreshold} decayThreshold=${cfg.decayClarityThreshold}`,
+			`cfg: stableMs=${cfg.stableMs} clarityThreshold=${cfg.clarityThreshold} sustainClarity=${cfg.sustainClarity}`,
 		)
 		resetState()
-		await startCapture(processTick, { primaryFftSize: cfg.primaryFftSize })
-		// The LPF watcher fires before the audio graph exists; set it now for string 0.
-		updateLpf()
+		await startCapture(processTick, { targetHz: engine.targetFrequency })
 	}
 
 	function stop() {
@@ -141,7 +117,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		const c = engine.counters
 		log.add(`=== TUNER SESSION STOP ===`)
 		log.add(
-			`ticks: total=${c.total} hasSignal=${c.hasSignal} coarseHint=${c.coarseHint} overtone=${c.overtone} silence=${c.silence} continuityRejected=${c.continuityRejected}`,
+			`ticks: total=${c.total} hasSignal=${c.hasSignal} octaveFolded=${c.octaveFolded} silence=${c.silence} unclear=${c.unclear} offRange=${c.offRange} ringing=${c.ringing} phantom=${c.phantom}`,
 		)
 		log.add(
 			`tunedStrings=${[...engine.tunedStrings].join(',') || 'none'} allTuned=${engine.allTuned}`,

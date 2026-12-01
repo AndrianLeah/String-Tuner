@@ -2,66 +2,71 @@
  * useAudioCapture — owns the Web Audio API lifecycle.
  *
  * Responsibilities:
- *   - Request microphone permission via getUserMedia
- *   - Create/destroy AudioContext, BiquadFilterNode, AnalyserNode(s), MediaStreamSource
+ *   - Request the microphone, with the browser's voice processing (echo cancellation, noise
+ *     suppression, automatic gain) turned off: tuned for speech, it fades out a sustained note
+ *     as if it were noise and keeps changing the level
+ *   - Create/destroy AudioContext, BiquadFilterNode, AnalyserNode, MediaStreamSource
  *   - Run the requestAnimationFrame tick loop at ~60fps
- *   - Compute RMS, gate noise and attack transients, run pitchy, deliver AudioFrames
+ *   - Gate silence against the room's own noise level, run the pitch detector, deliver one
+ *     AudioFrame per tick
  *
- * Knows nothing about tunings, cents, strings, or UI state.
- * The FFT window size and LPF cutoff are controlled externally so callers
- * can tune those parameters per-instrument without coupling to this module.
+ * Knows nothing about tunings, cents or UI state: only the frequency it should listen around
+ * (`setTarget`), which aims the low-pass filter and plans the analysis (src/tuner/detector.ts).
  */
-import { PitchDetector } from 'pitchy'
 import { readonly, ref } from 'vue'
+import {
+	createPitchDetector,
+	lowPassCutoff,
+	MAX_RAW_LENGTH,
+	planAnalysis,
+	type AnalysisPlan,
+} from '../tuner/detector'
 
 /**
- * Default primary FFT window size when none is specified by the caller.
- * 2048 samples at 44100Hz ≈ 46ms window — sufficient for guitar/ukulele/violin.
- * Bass mode passes 8192 via startCapture options to get ~185ms (≈15 cycles of Low E).
- */
-const FFT_SIZE = 2048
-/**
- * Minimum ms between engine ticks — sets the Engine Layer frame rate.
- * 16ms ≈ 60fps; fast enough to catch the onset of a pluck and react quickly
- * to string changes. The Presentation Layer in useTuner throttles Vue writes
- * independently to ~30fps so the UI stays fluid without Vue batching pressure.
+ * Minimum ms between ticks. 16ms ≈ 60fps: fast enough to follow a peg being turned. The
+ * engine throttles what the UI sees to ~30fps on its own.
  */
 const TICK_INTERVAL_MS = 16
+/** Before the first string is known: the low E of a guitar */
+const DEFAULT_TARGET_HZ = 82.41
 /**
- * Default low-pass filter cutoff (Hz) — applied at session start.
- * Attenuates harmonics before the signal reaches pitchy so it more reliably
- * detects the fundamental. Kept at 300Hz as a conservative default; updated
- * in real time via setLowPassCutoff() each time the locked string changes
- * (cutoff = 3 × fundamental, clamped 280–2000Hz).
+ * Below this RMS (−60 dBFS) a frame is silence whatever the room. Low enough for an unplugged
+ * electric guitar or a far phone microphone; the detector's clarity tells noise apart above it.
  */
-const LPF_CUTOFF_HZ = 300
+const MIN_GATE_RMS = 0.001
+/** A frame must be this much louder than the room's noise level (×2 = +6 dB) to be analysed */
+const GATE_OVER_NOISE = 2
+/** Frames less clear than this are noise, and teach the gate the room's level */
+const NOISE_CLARITY = 0.5
 /**
- * Secondary FFT window size used as a clarity fallback for guitar/ukulele/violin.
- * 8192 samples at 44100Hz ≈ 185ms window — gives pitchy ~15 cycles of Low E (82Hz)
- * versus ~4 cycles for the standard 2048-sample window, dramatically improving
- * fundamental-vs-harmonic discrimination on the thickest strings.
- * Not created at all when the primary window is already this size (bass mode).
+ * The noise level follows quieter frames quickly and louder unpitched ones slowly (dB per
+ * tick): a pause between notes lowers it at once, a fan or traffic raises it over seconds.
  */
-const FFT_SIZE_LARGE = 8192
-/** Clarity threshold below which the engine tries the large-window detector */
-const LARGE_DETECTOR_CLARITY_THRESHOLD = 0.92
-/**
- * RMS noise gate threshold (0–1 normalised amplitude).
- * Frames quieter than this are silence/noise and skipped entirely.
- * Typical guitar pluck RMS is 0.02–0.2; room noise < 0.008.
- */
-const RMS_GATE = 0.01
-/**
- * If RMS jumps by this factor in one tick, it's a pick/pluck attack transient.
- * We suppress pitch readings for TRANSIENT_GATE_MS after detecting such a spike.
- */
-const RMS_ONSET_RATIO = 3.0
-const TRANSIENT_GATE_MS = 80
+const NOISE_FALL_RATE = 0.25
+const NOISE_RISE_DB_PER_TICK = 0.05
 
 export interface AudioFrame {
+	/**
+	 * Pitch found, Hz, to a fraction of a cent; 0 when there is none: silence, noise, or the
+	 * first moments of a note, before it can be measured precisely
+	 */
 	pitch: number
+	/** 0–1: how clearly pitched the sound is (the NSDF peak); 0 with no pitch */
 	clarity: number
+	/** 0–1: share of the sound's energy at the pitch and its octave (see PitchEstimate) */
+	fundamentalShare: number
+	/** Cents between the pitch on the fundamental and on the 2nd harmonic (see PitchEstimate) */
+	harmonicSpread: number
+	/** RMS level of the filtered input analysed */
 	rms: number
+}
+
+const SILENT = { pitch: 0, clarity: 0, fundamentalShare: 0, harmonicSpread: Infinity }
+
+function nextPowerOfTwo(n: number): number {
+	let p = 32
+	while (p < n) p <<= 1
+	return p
 }
 
 export function useAudioCapture() {
@@ -73,119 +78,116 @@ export function useAudioCapture() {
 	let lpf: BiquadFilterNode | null = null
 	let stream: MediaStream | null = null
 	let animationId: number | null = null
-	let detector: PitchDetector<Float32Array<ArrayBuffer>> | null = null
-	let inputBuffer: Float32Array<ArrayBuffer> | null = null
+	let input: Float32Array<ArrayBuffer> | null = null
+	let plan: AnalysisPlan | null = null
+	let targetHz = DEFAULT_TARGET_HZ
 	let onTick: ((frame: AudioFrame) => void) | null = null
 	let lastTickTime = 0
-	/** RMS from the previous tick — used for onset (attack) detection */
-	let prevRms = 0
-	/** Timestamp (ms) when the last onset was detected — gate reads until expired */
-	let transientGateUntil = 0
-	/** Secondary large-window analyser/detector for bass-string clarity fallback */
-	let analyserLarge: AnalyserNode | null = null
-	let detectorLarge: PitchDetector<Float32Array<ArrayBuffer>> | null = null
-	let inputBufferLarge: Float32Array<ArrayBuffer> | null = null
+	/** The room's noise level, dBFS */
+	let noiseDb = 20 * Math.log10(MIN_GATE_RMS)
+	const detector = createPitchDetector()
+
+	/** Size the analysis, the analyser and the filter for `targetHz` */
+	function applyTarget() {
+		if (!audioCtx || !analyser || !lpf) return
+		plan = planAnalysis(targetHz, audioCtx.sampleRate)
+		const size = Math.min(MAX_RAW_LENGTH, nextPowerOfTwo(plan.rawLength))
+		if (analyser.fftSize !== size || input?.length !== size) {
+			analyser.fftSize = size
+			input = new Float32Array(size) as Float32Array<ArrayBuffer>
+		}
+		lpf.frequency.value = lowPassCutoff(targetHz)
+	}
+
+	function trackNoise(rms: number) {
+		const db = 20 * Math.log10(Math.max(rms, 1e-9))
+		noiseDb +=
+			db < noiseDb
+				? (db - noiseDb) * NOISE_FALL_RATE
+				: Math.min(db - noiseDb, NOISE_RISE_DB_PER_TICK)
+	}
 
 	function tick(timestamp: number) {
-		if (!analyser || !detector || !inputBuffer || !audioCtx) return
+		if (!analyser || !input || !plan) return
 		animationId = requestAnimationFrame(tick)
 		if (timestamp - lastTickTime < TICK_INTERVAL_MS) return
 		lastTickTime = timestamp
-		analyser.getFloatTimeDomainData(inputBuffer)
+		analyser.getFloatTimeDomainData(input)
 
-		// ── RMS noise gate ──────────────────────────────────────────────────────
-		// Compute root-mean-square amplitude. Skip pitch detection entirely when
-		// the frame is too quiet — this filters out room noise and the silent
-		// gaps between plucks without waiting for pitchy to return low clarity.
+		// RMS of the samples about to be analysed (the newest ones)
 		let sumSq = 0
-		for (let i = 0; i < inputBuffer.length; i++) sumSq += inputBuffer[i] * inputBuffer[i]
-		const rms = Math.sqrt(sumSq / inputBuffer.length)
-		if (rms < RMS_GATE) {
-			prevRms = 0 // reset onset baseline during silence
+		const from = Math.max(0, input.length - plan.rawLength)
+		for (let i = from; i < input.length; i++) sumSq += input[i] * input[i]
+		const rms = Math.sqrt(sumSq / (input.length - from))
+
+		// Silence: below the absolute floor, or not clearly above the room's noise
+		const gate = Math.max(MIN_GATE_RMS, GATE_OVER_NOISE * 10 ** (noiseDb / 20))
+		if (rms < gate) {
+			trackNoise(rms)
+			onTick?.({ ...SILENT, rms })
 			return
 		}
 
-		// ── Attack transient gate ───────────────────────────────────────────────
-		// A sudden RMS spike (pick/pluck attack) floods the buffer with wide-band
-		// noise. Detect it as a >3× jump in RMS from the previous frame, then
-		// suppress pitch readings for TRANSIENT_GATE_MS to let the string settle.
-		const now = performance.now()
-		if (prevRms > 0 && rms / prevRms > RMS_ONSET_RATIO) {
-			transientGateUntil = now + TRANSIENT_GATE_MS
-		}
-		prevRms = rms
-		if (now < transientGateUntil) return // inside attack window — skip pitchy
-
-		let [pitch, clarity] = detector.findPitch(inputBuffer, audioCtx.sampleRate)
-		// ── Dual-detector: large-window fallback for bass strings ───────────────
-		// The standard 2048-sample window covers ~46ms, giving pitchy only ~4
-		// cycles of Low E (82Hz). The 8192-sample fallback covers ~185ms (~15
-		// cycles), dramatically improving fundamental-vs-harmonic discrimination.
-		// Only runs when primary clarity is low, so there's no CPU cost in the
-		// normal (clearly-detected) case.
-		if (
-			clarity < LARGE_DETECTOR_CLARITY_THRESHOLD &&
-			analyserLarge &&
-			detectorLarge &&
-			inputBufferLarge
-		) {
-			analyserLarge.getFloatTimeDomainData(inputBufferLarge)
-			const [pitchL, clarityL] = detectorLarge.findPitch(inputBufferLarge, audioCtx.sampleRate)
-			if (clarityL > clarity) {
-				pitch = pitchL
-				clarity = clarityL
-			}
-		}
-		onTick?.({ pitch, clarity, rms })
+		const estimate = detector.analyze(input, plan)
+		if (!estimate || estimate.clarity < NOISE_CLARITY) trackNoise(rms)
+		onTick?.(
+			estimate
+				? {
+						pitch: estimate.refined ? estimate.frequency : 0,
+						clarity: estimate.clarity,
+						fundamentalShare: estimate.fundamentalShare,
+						harmonicSpread: estimate.harmonicSpread,
+						rms,
+					}
+				: { ...SILENT, rms },
+		)
 	}
 
 	async function startCapture(
 		tickCallback: (frame: AudioFrame) => void,
-		options?: { primaryFftSize?: number },
+		options?: { targetHz?: number },
 	): Promise<void> {
 		captureError.value = null
 		onTick = tickCallback
+		if (options?.targetHz) targetHz = options.targetHz
 		try {
+			// Created before the permission prompt, while the tap that started it still counts
+			// as a user gesture: Safari keeps an AudioContext created later suspended.
+			const ctx = new AudioContext({ latencyHint: 'interactive' })
+			audioCtx = ctx
 			stream = await navigator.mediaDevices.getUserMedia({
-				audio: true,
+				audio: {
+					echoCancellation: false,
+					noiseSuppression: false,
+					autoGainControl: false,
+					channelCount: 1,
+				},
 				video: false,
 			})
-			audioCtx = new AudioContext()
+			if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 
 			// ── Low-pass filter ───────────────────────────────────────────────────
-			// Inserted between the mic source and the analyser. Cuts harmonics above
-			// LPF_CUTOFF_HZ so pitchy only sees the fundamental frequency range of
-			// the instrument. Critical for low-E (82Hz) where mobile mics roll off
-			// the fundamental and pitchy would otherwise latch onto the 2nd harmonic.
-			lpf = audioCtx.createBiquadFilter()
+			// Between the microphone and the analyser, at 3× the string (setTarget): the
+			// fundamental and first harmonics pass, the upper harmonics that mislead period
+			// detection are damped, and the detector can decimate without aliasing.
+			lpf = ctx.createBiquadFilter()
 			lpf.type = 'lowpass'
-			lpf.frequency.value = LPF_CUTOFF_HZ
-			lpf.Q.value = 0.7 // Butterworth-ish — flat passband, no resonance peak
+			lpf.Q.value = Math.SQRT1_2 // Butterworth — flat passband, no resonance peak
 
-			const primaryFftSize = options?.primaryFftSize ?? FFT_SIZE
-			analyser = audioCtx.createAnalyser()
-			analyser.fftSize = primaryFftSize
-			detector = PitchDetector.forFloat32Array(analyser.fftSize)
-			inputBuffer = new Float32Array(detector.inputLength) as Float32Array<ArrayBuffer>
-			const source = audioCtx.createMediaStreamSource(stream)
+			analyser = ctx.createAnalyser()
+			analyser.smoothingTimeConstant = 0
+			const source = ctx.createMediaStreamSource(stream)
 			source.connect(lpf)
 			lpf.connect(analyser)
-			// ── Large-window analyser (bass-string fallback) ──────────────────────
-			// Skip when primary is already 8192+ (bass mode); the 4× larger window
-			// is only needed when the primary window is too short for the fundamental.
-			if (primaryFftSize < FFT_SIZE_LARGE) {
-				analyserLarge = audioCtx.createAnalyser()
-				analyserLarge.fftSize = FFT_SIZE_LARGE
-				detectorLarge = PitchDetector.forFloat32Array(analyserLarge.fftSize)
-				inputBufferLarge = new Float32Array(detectorLarge.inputLength) as Float32Array<ArrayBuffer>
-				lpf.connect(analyserLarge)
-			}
+			applyTarget()
+
 			isCapturing.value = true
 			lastTickTime = 0
-			prevRms = 0
-			transientGateUntil = 0
+			noiseDb = 20 * Math.log10(MIN_GATE_RMS)
 			animationId = requestAnimationFrame(tick)
 		} catch (e) {
+			stopCapture()
+			onTick = null
 			captureError.value = e instanceof Error ? e.message : 'Microphone access denied'
 		}
 	}
@@ -196,23 +198,22 @@ export function useAudioCapture() {
 			animationId = null
 		}
 		stream?.getTracks().forEach((t) => t.stop())
-		audioCtx?.close()
+		void audioCtx?.close().catch(() => {})
 		audioCtx = null
 		analyser = null
-		analyserLarge = null
 		lpf = null
 		stream = null
-		detector = null
-		detectorLarge = null
-		inputBuffer = null
-		inputBufferLarge = null
+		input = null
+		plan = null
 		onTick = null
 		isCapturing.value = false
 	}
 
-	/** Update the low-pass filter cutoff in real time — call when the locked string changes. */
-	function setLowPassCutoff(hz: number) {
-		if (lpf) lpf.frequency.value = hz
+	/** Listen around `hz`: call when the string being tuned changes. */
+	function setTarget(hz: number) {
+		if (!(hz > 0)) return
+		targetHz = hz
+		applyTarget()
 	}
 
 	return {
@@ -220,6 +221,6 @@ export function useAudioCapture() {
 		captureError: readonly(captureError),
 		startCapture,
 		stopCapture,
-		setLowPassCutoff,
+		setTarget,
 	}
 }

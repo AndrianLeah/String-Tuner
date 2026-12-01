@@ -1,43 +1,18 @@
 /** Pure pitch arithmetic used by the tuning engine. No state, no Vue. */
 
-/** Cents from `targetFreq` to `freq`, rounded to the nearest cent. */
-export function centsBetween(freq: number, targetFreq: number): number {
-	return Math.round(1200 * Math.log2(freq / targetFreq))
+/** Cents from `targetFreq` to `freq` (positive: sharp), not rounded. */
+export function centsOff(freq: number, targetFreq: number): number {
+	return 1200 * Math.log2(freq / targetFreq)
 }
 
-/**
- * Returns true if `pitch` is approximately an integer harmonic (2×–6×) of
- * `fundamentalFreq`. Tolerance ±8% covers natural intonation variance.
- */
-export function isHarmonicOf(pitch: number, fundamentalFreq: number): boolean {
-	for (let n = 2; n <= 6; n++) {
-		if (Math.abs(pitch / fundamentalFreq - n) < 0.08) return true
-	}
-	return false
+/** The frequency `cents` away from `targetFreq`. */
+export function frequencyAt(cents: number, targetFreq: number): number {
+	return targetFreq * 2 ** (cents / 1200)
 }
 
-/** Median of `arr` (the upper one of the two middle values for an even length). */
-export function median(arr: number[]): number {
+/** Median of `arr` (the mean of the two middle values for an even length). */
+export function median(arr: readonly number[]): number {
 	const s = [...arr].sort((a, b) => a - b)
-	return s[Math.floor(s.length / 2)]
-}
-
-/**
- * Fold `pitch` toward `targetFreq` by dividing by N = 2..6.
- * If dividing brings it within 300¢ AND improves the match by >400¢,
- * return the folded value. Corrects pitchy latching onto upper harmonics.
- */
-export function foldTowardTarget(pitch: number, targetFreq: number): number {
-	const rawCents = Math.abs(centsBetween(pitch, targetFreq))
-	let best = pitch
-	let bestCents = rawCents
-	for (let n = 2; n <= 6; n++) {
-		const folded = pitch / n
-		const fc = Math.abs(centsBetween(folded, targetFreq))
-		if (fc < bestCents && rawCents - fc > 400 && fc < 300) {
-			bestCents = fc
-			best = folded
-		}
-	}
-	return best
+	const mid = s.length >> 1
+	return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
