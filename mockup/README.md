@@ -109,7 +109,9 @@ Scala ispirata a Dynamic Type:
 
 ## Stati dei controlli
 
-La matrice completa è nella pagina **Foundations**: righe Primario (Start), Secondario (Stop), Icona (impostazioni), Chip corda, Segmento, Riga lista.
+La matrice completa è nella pagina **Foundations**: righe Primario (Start), Secondario (Stop), Icona (impostazioni), Chip corda, Segmento, Stepper (diapason), Riga lista.
+
+Lo **stepper** è il primo componente del file: il set `stepper`, con le varianti `State=Default`, `Hover`, `Pressed`, `Focus` e `Disabled`, sta nella riga Stepper della tavola scura. La tavola chiara e i fogli Impostazioni ne usano istanze. È − e + attorno al valore, nella traccia grigia del segmented control (`fill/secondary`, `space/1`, bottoni da 44 con `radius/capsule`). Le icone `icon/minus` e `icon/plus` sono disegnate sulla griglia da 24 come `icon/x` (tratto 2) e ridotte a 20 nello stepper, come le disegna l'app.
 
 | Stato | Resa |
 | --- | --- |
@@ -117,7 +119,7 @@ La matrice completa è nella pagina **Foundations**: righe Primario (Start), Sec
 | Hover (puntatore iPad, Mac, web) | Velo `state/hover` |
 | Pressed | Velo `state/pressed` e leggero ingrandimento: il vetro "si gonfia e si illumina" al tocco |
 | Focus (tastiera) | Anello viola da 3 pt |
-| Disabled | Perde il colore e scende al 40 %. È lo stato dei chip quando non si ascolta, come nell'app di oggi |
+| Disabled | Perde il colore e scende al 40 %. È lo stato dei chip quando non si ascolta, come nell'app di oggi. Nello stepper scende solo il bottone al limite (436 o 445 Hz) |
 | Selected | Chip bloccato viola, chip accordato verde con ✓, segmento bianco/grigio, riga con velo viola e ✓ |
 | Loading | Start mostra un indicatore di attività ("Starting…") mentre si chiede il permesso del microfono, come suggerisce l'HIG |
 
@@ -142,7 +144,7 @@ Per ogni frame scuro c'è il gemello chiaro (`-light-` al posto di `-dark-`), co
 | `main-dark-phone-portrait-in-tune` | Intonata: D3 bloccata, arco al 65 %, "Hold steady…", ago a +2¢ nella banda verde |
 | `main-dark-phone-portrait-all-tuned` | Tutte accordate: chip verdi con ✓, anello chiuso con spunta, "All strings in tune!" (senza misuratore e pulsante, come oggi) |
 | `selector-dark-phone-portrait` | Foglio delle accordature: segmenti, ricerca, preset |
-| `settings-dark-phone-portrait` | Foglio Impostazioni: tema, lingua |
+| `settings-dark-phone-portrait` | Foglio Impostazioni: tema, lingua, diapason (stepper "A4 = 440 Hz") |
 | `main-dark-phone-landscape` / `selector-dark-phone-landscape` | Orizzontale: anello affiancato al misuratore; lista su 2 colonne |
 | `main-dark-tablet-portrait` / `main-dark-tablet-landscape` | Card su materiale, una o due zone |
 | `main-dark-desktop` / `selector-dark-desktop` | Card a due zone; selettore in una finestra di dialogo |
