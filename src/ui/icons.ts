@@ -23,12 +23,14 @@ export const ICONS = {
 		],
 		stroke: 1.7,
 	},
+	minus: { paths: ['M6 12h12'], stroke: 2 },
 	moon: {
 		paths: [
 			'M20 14.75C18.9 15.25 17.7 15.55 16.4 15.55C11.9 15.55 8.3 11.95 8.3 7.45C8.3 6.15 8.6 4.95 9.1 3.85C6.1 5.15 4 8.15 4 11.65C4 16.35 7.8 20.15 12.5 20.15C16 20.15 19 18.05 20 14.75Z',
 		],
 		stroke: 1.8,
 	},
+	plus: { paths: ['M12 6v12M6 12h12'], stroke: 2 },
 	search: { paths: [circle(10, 10, 5), 'M15 15l5 5'], stroke: 2 },
 	sun: {
 		paths: [

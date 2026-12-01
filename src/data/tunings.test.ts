@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatNote, noteToFrequency, PRESET_TUNINGS } from './tunings'
+import {
+	calibrateTuning,
+	CONCERT_PITCH,
+	formatNote,
+	noteToFrequency,
+	PRESET_TUNINGS,
+	type TuningPreset,
+} from './tunings'
 
 /** The note names noteToFrequency understands: anything else gives a wrong frequency. */
 const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -21,6 +28,42 @@ describe('noteToFrequency', () => {
 	it('goes up by 2^(1/12) per semitone and doubles per octave', () => {
 		expect(noteToFrequency('A#', 4) / noteToFrequency('A', 4)).toBeCloseTo(2 ** (1 / 12), 10)
 		expect(noteToFrequency('E', 3) / noteToFrequency('E', 2)).toBeCloseTo(2, 10)
+	})
+})
+
+describe('calibrateTuning', () => {
+	const standard = PRESET_TUNINGS.find((t) => t.id === 'std6') as TuningPreset
+
+	it('is the tuning itself at A4 = 440 Hz, the pitch the presets are written for', () => {
+		expect(CONCERT_PITCH).toBe(440)
+		expect(calibrateTuning(standard, 440)).toBe(standard)
+	})
+
+	it.each([
+		[436, 109],
+		[439, 109.75],
+		[442, 110.5],
+		[445, 111.25],
+	])('with A4 = %i Hz, A2 is %f Hz', (referencePitch, a2) => {
+		expect(calibrateTuning(standard, referencePitch).tuning[1].frequency).toBeCloseTo(a2, 10)
+	})
+
+	it('moves every string by the same ratio, so the tuning keeps its intervals', () => {
+		const calibrated = calibrateTuning(standard, 442)
+		calibrated.tuning.forEach((s, i) => {
+			expect(s.frequency / standard.tuning[i].frequency).toBeCloseTo(442 / 440, 12)
+		})
+	})
+
+	it('keeps the notes and the rest of the preset, and leaves the preset as it was', () => {
+		const before = structuredClone(standard)
+		const calibrated = calibrateTuning(standard, 436)
+		expect(calibrated).not.toBe(standard)
+		expect({ ...calibrated, tuning: [] }).toEqual({ ...standard, tuning: [] })
+		expect(calibrated.tuning.map((s) => s.note + s.octave)).toEqual(
+			standard.tuning.map((s) => s.note + s.octave),
+		)
+		expect(standard).toEqual(before)
 	})
 })
 

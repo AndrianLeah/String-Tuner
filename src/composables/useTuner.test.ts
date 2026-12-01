@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import type { AudioFrame } from './useAudioCapture'
 import { useTuner } from './useTuner'
 
@@ -415,6 +415,26 @@ describe('changing tuning', () => {
 		expect(tuner.lockedStringIndex.value).toBe(0)
 		expect(tuner.tunedStrings.value.size).toBe(0)
 		expect(capture.targets.at(-1)).toBeCloseTo(BASS.tuning[0].frequency, 6)
+	})
+
+	it('to another reference pitch: aims at the calibrated strings and reads against them', async () => {
+		const { active, tuner } = await setup(GUITAR)
+		await feed(note(E2), 1200)
+		active.value = calibrateTuning(GUITAR, 445)
+		await nextTick()
+		expect(tuner.isListening.value).toBe(true)
+		expect(tuner.lockedStringIndex.value).toBe(0)
+		expect(tuner.tunedStrings.value.size).toBe(0)
+		const E2at445 = (E2 * 445) / 440
+		expect(capture.targets.at(-1)).toBeCloseTo(E2at445, 6)
+
+		await feed(note(E2), 1000) // still tuned for A4 = 440 Hz
+		expect(tuner.hint.value).toBe('too-low')
+		expect(tuner.needleCents.value).toBeCloseTo(1200 * Math.log2(440 / 445), 1) // −19.6¢
+
+		await feed(note(E2at445), 1500)
+		expect(tuner.tunedStrings.value.has(0)).toBe(true)
+		expect(capture.targets.at(-1)).toBeCloseTo((A2 * 445) / 440, 6)
 	})
 
 	it('with the new instrument settings (bass: 1.2 s in tune)', async () => {

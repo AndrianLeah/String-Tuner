@@ -11,6 +11,7 @@ A chromatic instrument tuner that runs in the browser and on Android. It listens
 - Pitch detection built for tuning strings: accurate to a fraction of a cent (pedal tuners are rated ±1 cent), in tune within ±3 cents, and not thrown off by the string you tuned before still ringing
 - Multiple instrument categories: guitar, bass, ukulele, and violin — each with tailored signal-processing parameters
 - Preset tunings (Standard, Drop D, Half Step Down, Open tunings, scordatura variants, and more)
+- Reference pitch calibration, as on a pedal tuner: A4 from 436 to 445 Hz in 1 Hz steps (440 by default), and every string's target follows it
 - Sequential string-by-string tuning flow — starts on the lowest/thickest string, confirms in tune, then auto-advances; tap any chip to jump to a specific string
 - Visual stability ring (fills as pitch holds steady) and cents needle with opacity tied to signal confidence
 - Per-string tuned status — confirmed strings turn green with a check; tapping re-checks them

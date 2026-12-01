@@ -1,6 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue'
-import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import { browserStorage } from '../services/storage'
+import { useSettings } from './useSettings'
 
 const STORAGE_KEY = 'accordatore_config'
 
@@ -37,13 +38,25 @@ watch(
 )
 
 export function useConfig() {
+	const { settings } = useSettings()
+
 	const allTunings = computed<TuningPreset[]>(() => [
 		...PRESET_TUNINGS,
 		...config.value.customTunings,
 	])
 
-	const activeTuning = computed<TuningPreset>(
+	const selectedTuning = computed<TuningPreset>(
 		() => allTunings.value.find((t) => t.id === config.value.selectedTuningId) ?? PRESET_TUNINGS[0],
+	)
+	// Its own computed, so a change of theme or language leaves the tuning (and the tuner) alone
+	const referencePitch = computed(() => settings.value.referencePitch)
+
+	/**
+	 * The chosen tuning with every string calibrated to the reference pitch (A4) of the settings.
+	 * A new reference gives a new tuning object, which re-aims a running tuner (see useTuner).
+	 */
+	const activeTuning = computed<TuningPreset>(() =>
+		calibrateTuning(selectedTuning.value, referencePitch.value),
 	)
 
 	function selectTuning(id: string) {

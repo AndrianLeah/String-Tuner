@@ -26,7 +26,11 @@
 		"theme": "Tema",
 		"light": "Chiaro",
 		"dark": "Scuro",
-		"language": "Lingua"
+		"language": "Lingua",
+		"referencePitch": "Diapason",
+		"referencePitchValue": "A4 = {hz} Hz",
+		"referencePitchDown": "Abbassa di 1 Hz",
+		"referencePitchUp": "Alza di 1 Hz"
 	},
 	"common": {
 		"close": "Chiudi",

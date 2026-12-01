@@ -28,7 +28,11 @@ const titleId = useId()
 const panel = ref<HTMLElement | null>(null)
 let returnFocusTo: HTMLElement | null = null
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'
+// What Tab stops on: controls out of the Tab order (tabindex -1, like the unchosen segments and
+// a stepper's buttons) are not, so they must not count as the first or last stop either
+const FOCUSABLE = ['button:not(:disabled)', 'input:not(:disabled)', '[tabindex]']
+	.map((selector) => `${selector}:not([tabindex="-1"])`)
+	.join(', ')
 
 function onKeydown(event: KeyboardEvent) {
 	if (event.key === 'Escape') {

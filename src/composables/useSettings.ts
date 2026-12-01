@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { CONCERT_PITCH } from '../data/tunings'
 import { browserStorage } from '../services/storage'
 
 const STORAGE_KEY = 'accordatore_settings'
@@ -6,9 +7,16 @@ const STORAGE_KEY = 'accordatore_settings'
 export type AppLanguage = 'en' | 'it' | 'zh'
 export type AppTheme = 'dark' | 'light'
 
+/** The reference pitches (A4) the tuner can be calibrated to, in 1 Hz steps, as on pedal tuners */
+export const MIN_REFERENCE_PITCH = 436
+export const MAX_REFERENCE_PITCH = 445
+export const DEFAULT_REFERENCE_PITCH = CONCERT_PITCH
+
 export interface AppSettings {
 	theme: AppTheme
 	language: AppLanguage
+	/** The frequency of A4 (Hz) every string is tuned to: a whole number from 436 to 445 */
+	referencePitch: number
 }
 
 function getSystemTheme(): AppTheme {
@@ -20,6 +28,15 @@ function getSystemLanguage(): AppLanguage {
 	if (lang === 'it') return 'it'
 	if (lang === 'zh') return 'zh'
 	return 'en'
+}
+
+function isReferencePitch(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Number.isInteger(value) &&
+		value >= MIN_REFERENCE_PITCH &&
+		value <= MAX_REFERENCE_PITCH
+	)
 }
 
 function load(): AppSettings {
@@ -34,12 +51,20 @@ function load(): AppSettings {
 					parsed.language === 'en' || parsed.language === 'it' || parsed.language === 'zh'
 						? parsed.language
 						: getSystemLanguage(),
+				// Missing in settings saved before the calibration existed: standard pitch
+				referencePitch: isReferencePitch(parsed.referencePitch)
+					? parsed.referencePitch
+					: DEFAULT_REFERENCE_PITCH,
 			}
 		}
 	} catch {
 		// Corrupt data — fall through to defaults
 	}
-	return { theme: getSystemTheme(), language: getSystemLanguage() }
+	return {
+		theme: getSystemTheme(),
+		language: getSystemLanguage(),
+		referencePitch: DEFAULT_REFERENCE_PITCH,
+	}
 }
 
 function save(settings: AppSettings) {
@@ -60,7 +85,18 @@ export function useSettings() {
 		settings.value = { ...settings.value, language }
 	}
 
-	return { settings, setTheme, setLanguage }
+	/** Calibrate to A4 = `hz`, rounded to a whole hertz and kept within 436–445 Hz */
+	function setReferencePitch(hz: number) {
+		if (!Number.isFinite(hz)) return
+		const referencePitch = Math.min(
+			MAX_REFERENCE_PITCH,
+			Math.max(MIN_REFERENCE_PITCH, Math.round(hz)),
+		)
+		if (referencePitch === settings.value.referencePitch) return
+		settings.value = { ...settings.value, referencePitch }
+	}
+
+	return { settings, setTheme, setLanguage, setReferencePitch }
 }
 
 /** Read-only snapshot for module-level initialisation (e.g. i18n.ts) */
