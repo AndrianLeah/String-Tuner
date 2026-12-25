@@ -195,6 +195,11 @@ function create() {
 .new-tuning :deep(.ui-mark) {
 	height: var(--size-key);
 }
+@media (max-width: 389px) {
+	.new-tuning {
+		padding-inline: var(--space-3);
+	}
+}
 @media (max-width: 374px) {
 	.new-tuning {
 		width: var(--size-key);
