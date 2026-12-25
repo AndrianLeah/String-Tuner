@@ -2,30 +2,12 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { fakeCanvas } from '../test/canvas'
 import LampPanel from './LampPanel.vue'
 import { INITIAL_STATE, type PanelState } from './scenes'
 
-/** A canvas that swallows whatever is drawn on it */
-const pen = () =>
-	new Proxy(
-		{ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) },
-		{
-			get: (target, key) => (key in target ? target[key as 'createImageData'] : () => {}),
-			set: () => true,
-		},
-	) as unknown as CanvasRenderingContext2D
-
-let frames: FrameRequestCallback[] = []
-let now = 0
-/** Draw `count` frames, 16 ms apart, as long as the panel asks for them; how many it asked for */
-function draw(count: number) {
-	let drawn = 0
-	for (; drawn < count && frames.length > 0; drawn++) {
-		const [frame] = frames.splice(0, 1)
-		frame((now += 16))
-	}
-	return drawn
-}
+let canvas: ReturnType<typeof fakeCanvas>
+const draw = (count: number) => canvas.draw(count)
 
 function show(state: Partial<PanelState>) {
 	return mount(LampPanel, {
@@ -35,14 +17,7 @@ function show(state: Partial<PanelState>) {
 }
 
 beforeEach(() => {
-	frames = []
-	// The panel's clock and the frames' are one
-	now = 0
-	vi.spyOn(performance, 'now').mockImplementation(() => now)
-	vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
-	vi.stubGlobal('cancelAnimationFrame', () => (frames = []))
-	vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(pen as never)
-	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(374)
+	canvas = fakeCanvas()
 })
 afterEach(() => {
 	document.body.innerHTML = ''
@@ -59,7 +34,7 @@ it('is a picture for the eyes only: words say the same next to it', () => {
 it('mounts where nothing can be drawn', () => {
 	vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null)
 	const wrapper = show({})
-	expect(frames).toHaveLength(0)
+	expect(canvas.frames.size).toBe(0)
 	wrapper.unmount()
 })
 
@@ -67,23 +42,23 @@ describe('frames', () => {
 	it('stop when nothing moves, and start again when the state changes', async () => {
 		const wrapper = show({ scene: 'done' })
 		expect(draw(500)).toBeLessThan(200)
-		expect(frames).toHaveLength(0)
+		expect(canvas.frames.size).toBe(0)
 		await wrapper.setProps({ state: { ...INITIAL_STATE, scene: 'blocked' } })
-		expect(frames).toHaveLength(1)
+		expect(canvas.frames.size).toBe(1)
 		wrapper.unmount()
 	})
 
 	it('stop while the page is hidden', async () => {
 		const wrapper = show({})
 		draw(10)
-		expect(frames).toHaveLength(1)
+		expect(canvas.frames.size).toBe(1)
 		const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
 		document.dispatchEvent(new Event('visibilitychange'))
 		expect(draw(10)).toBe(0)
 		visible.mockReturnValue('visible')
 		document.dispatchEvent(new Event('visibilitychange'))
 		await nextTick()
-		expect(frames).toHaveLength(1)
+		expect(canvas.frames.size).toBe(1)
 		wrapper.unmount()
 	})
 
@@ -93,7 +68,7 @@ describe('frames', () => {
 		wrapper.unmount()
 		expect(draw(10)).toBe(0)
 		document.dispatchEvent(new Event('visibilitychange'))
-		expect(frames).toHaveLength(0)
+		expect(canvas.frames.size).toBe(0)
 	})
 })
 

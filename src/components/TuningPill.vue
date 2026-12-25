@@ -9,7 +9,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-	<UiButton class="tuning-pill" size="lg" align="start" aria-haspopup="dialog">
+	<UiButton class="tuning-pill" :size="48" aria-haspopup="dialog">
 		<template #leading>
 			<!-- The app icon's tuning fork, as a badge -->
 			<span class="fork-badge" aria-hidden="true">

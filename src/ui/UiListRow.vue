@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import UiIcon from './UiIcon.vue'
+import UiMark from './UiMark.vue'
 
 /**
- * A selectable row of a list inside a sheet: a filled row, never glass. The selected row takes the
- * accent tint and a check mark.
- * Slots: `meta` next to the title, the default slot as the second line, `action` for a secondary
- * button at the end of the row (kept outside the row's own button).
+ * A row to choose in a list; the chosen one is dark on light with a check that draws itself.
+ * Slots: the default one is the second line, `meta` a word at the end, `action` a key at the very
+ * end (kept outside the row's own button).
  */
 defineProps<{
 	title: string
@@ -15,20 +14,19 @@ const emit = defineEmits<{ select: [] }>()
 </script>
 
 <template>
-	<div class="ui-list-row" :class="{ 'has-action': $slots.action }">
+	<div class="ui-list-row" :class="{ 'is-selected': selected }">
 		<button
 			type="button"
-			class="ui-list-row__main ui-pressable"
-			:class="{ 'is-selected': selected }"
+			class="ui-list-row__main"
 			:aria-current="selected || undefined"
 			@click="emit('select')"
 		>
-			<span class="ui-list-row__top">
+			<span class="ui-list-row__words">
 				<span class="ui-list-row__title">{{ title }}</span>
-				<slot name="meta" />
-				<UiIcon v-if="selected" name="check" class="ui-list-row__check" />
+				<span v-if="$slots.default" class="ui-list-row__second"><slot /></span>
 			</span>
-			<span v-if="$slots.default" class="ui-list-row__subtitle"><slot /></span>
+			<span v-if="$slots.meta" class="ui-list-row__meta"><slot name="meta" /></span>
+			<UiMark v-if="selected" name="check" />
 		</button>
 		<div v-if="$slots.action" class="ui-list-row__action"><slot name="action" /></div>
 	</div>
@@ -36,70 +34,77 @@ const emit = defineEmits<{ select: [] }>()
 
 <style scoped>
 .ui-list-row {
-	position: relative;
-}
-
-.ui-list-row__main {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	width: 100%;
-	min-height: 70px;
-	padding: var(--space-3) var(--space-4);
-	border: none;
-	border-radius: var(--radius-xl);
-	background: var(--fill-tertiary);
-	color: var(--text-primary);
-	text-align: start;
-}
-.has-action .ui-list-row__main {
-	padding-inline-end: calc(var(--space-4) + var(--size-hit-min));
-}
-
-.ui-list-row__main.is-selected {
-	background: var(--accent-tint);
-}
-
-/* Rows of a list are many: a swell would make the list wobble */
-.ui-list-row__main:active:not(:disabled) {
-	transform: none;
-}
-
-.ui-list-row__top {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
-	min-height: 22px;
-}
-
-.ui-list-row__title {
-	font-size: var(--font-size-callout);
-	font-weight: var(--font-weight-bold);
-}
-
-.ui-list-row__check {
-	margin-inline-start: auto;
-	margin-block: -1px;
-	color: var(--accent);
-}
-
-.ui-list-row__subtitle {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-0-5) var(--space-3);
-	color: var(--text-secondary);
-	font-size: var(--font-size-subhead);
-	font-weight: var(--font-weight-semibold);
-}
-.is-selected .ui-list-row__subtitle {
+	border-radius: var(--radius-row);
 	color: var(--text-primary);
-	opacity: 0.85;
+	transition:
+		background var(--duration-quick),
+		color var(--duration-quick),
+		transform var(--duration-quick) var(--ease-out);
+}
+.ui-list-row__main {
+	flex: 1;
+	min-width: 0;
+	min-height: 72px;
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-2) var(--space-4);
+	border: none;
+	border-radius: inherit;
+	background: none;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+.ui-list-row__action {
+	display: flex;
+	padding-inline-end: var(--space-3);
 }
 
-.ui-list-row__action {
-	position: absolute;
-	top: 50%;
-	inset-inline-end: var(--space-2);
-	transform: translateY(-50%);
+.ui-list-row__words {
+	flex: 1;
+	min-width: 0;
+}
+.ui-list-row__title,
+.ui-list-row__second {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ui-list-row__title {
+	font: var(--type-main);
+}
+.ui-list-row__second,
+.ui-list-row__meta {
+	color: var(--text-secondary);
+	font: var(--type-small);
+	letter-spacing: 0.2px;
+}
+.ui-list-row__meta {
+	flex: none;
+}
+
+@media (hover: hover) {
+	.ui-list-row:hover {
+		background: var(--surface-control);
+	}
+}
+.ui-list-row:has(.ui-list-row__main:active) {
+	transform: scale(0.985);
+}
+.is-selected.ui-list-row {
+	background: var(--text-primary);
+	color: var(--text-inverse);
+}
+.is-selected .ui-list-row__second,
+.is-selected .ui-list-row__meta {
+	color: inherit;
+}
+.is-selected .ui-mark {
+	stroke-dasharray: 1;
+	animation: ui-draw 240ms var(--ease-out) 40ms backwards;
 }
 </style>

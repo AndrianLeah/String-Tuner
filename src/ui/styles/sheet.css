@@ -1,0 +1,77 @@
+/*
+ * What sheets and dialogs share: the shade over the page, and the panel that comes up from the
+ * bottom of a phone or stands in the middle of a larger screen.
+ */
+
+.ui-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 100;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	background: var(--surface-scrim);
+}
+
+.ui-sheet-panel {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	max-width: 560px;
+	padding-inline: calc(var(--space-6) + env(safe-area-inset-left))
+		calc(var(--space-6) + env(safe-area-inset-right));
+	border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+	background: var(--surface-sheet);
+	outline: none;
+}
+
+/* Wide and high enough: in the middle of the screen */
+@media (min-width: 640px) and (min-height: 640px) {
+	.ui-scrim {
+		align-items: center;
+		padding: var(--space-10);
+	}
+	.ui-sheet-panel {
+		max-width: 480px;
+		border-radius: var(--radius-sheet);
+	}
+}
+
+/*
+ * <Transition name="ui-sheet">: the shade darkens while the panel slides up. Vue times the
+ * transition on the root element, so both take the same time.
+ */
+.ui-sheet-enter-active {
+	transition: background-color var(--duration-slow) var(--ease-out);
+}
+.ui-sheet-leave-active {
+	transition: background-color var(--duration-base);
+}
+.ui-sheet-enter-active .ui-sheet-panel {
+	transition: transform var(--duration-slow) var(--ease-out);
+}
+.ui-sheet-leave-active .ui-sheet-panel {
+	transition: transform var(--duration-base) ease-in;
+}
+.ui-sheet-enter-from,
+.ui-sheet-leave-to {
+	background-color: transparent;
+}
+.ui-sheet-enter-from .ui-sheet-panel,
+.ui-sheet-leave-to .ui-sheet-panel {
+	transform: translateY(102%);
+}
+
+@media (min-width: 640px) and (min-height: 640px) {
+	.ui-sheet-enter-active .ui-sheet-panel,
+	.ui-sheet-leave-active .ui-sheet-panel {
+		transition:
+			transform var(--duration-base) var(--ease-out),
+			opacity var(--duration-base);
+	}
+	.ui-sheet-enter-from .ui-sheet-panel,
+	.ui-sheet-leave-to .ui-sheet-panel {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+}

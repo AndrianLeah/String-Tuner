@@ -1,32 +1,27 @@
 <script setup lang="ts" generic="T extends string">
-import { computed, ref } from 'vue'
-import UiIcon from './UiIcon.vue'
-import type { IconName } from './icons'
+import { computed, ref, watch } from 'vue'
 
 export interface SegmentOption<V extends string = string> {
 	value: V
 	label: string
-	icon?: IconName
 }
 
 /**
- * A row of mutually exclusive options in a grey track, like iOS's segmented control. The selected
- * segment is neutral (white/grey), not coloured: colour is kept for meaning. A single thumb
- * slides under the chosen segment. It behaves as a radio group: arrow keys move the choice.
+ * A few options side by side, one of them chosen: a thumb slides under it, stretching on the way.
+ * It behaves as a radio group: arrow keys move the choice. The `picture` slot goes over each label.
  */
-const props = withDefaults(
-	defineProps<{
-		options: SegmentOption<T>[]
-		/** Accessible name of the group */
-		label: string
-		size?: 'sm' | 'md' | 'lg'
-	}>(),
-	{ size: 'md' },
-)
+const props = defineProps<{
+	options: readonly SegmentOption<T>[]
+	/** Accessible name of the group */
+	label: string
+}>()
 const model = defineModel<T>({ required: true })
 
 const buttons = ref<HTMLButtonElement[]>([])
 const selectedIndex = computed(() => props.options.findIndex((o) => o.value === model.value))
+/** The edge of the thumb that goes first is the one on the side of the new choice */
+const forwards = ref(true)
+watch(selectedIndex, (now, before) => (forwards.value = now > before))
 
 function select(index: number) {
 	const option = props.options[index]
@@ -47,7 +42,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 <template>
 	<div
 		class="ui-segmented"
-		:class="`ui-segmented--${size}`"
+		:class="{ 'is-forwards': forwards, 'has-pictures': $slots.picture }"
 		:style="{ '--count': options.length, '--index': selectedIndex }"
 		role="radiogroup"
 		:aria-label="label"
@@ -59,15 +54,15 @@ function onKeydown(event: KeyboardEvent, index: number) {
 			ref="buttons"
 			type="button"
 			role="radio"
-			class="ui-segment ui-pressable"
+			class="ui-segment"
 			:class="{ 'is-selected': option.value === model }"
 			:aria-checked="option.value === model"
 			:tabindex="option.value === model ? 0 : -1"
 			@click="select(index)"
 			@keydown="onKeydown($event, index)"
 		>
-			<UiIcon v-if="option.icon" :name="option.icon" :size="20" />
-			{{ option.label }}
+			<slot name="picture" :option="option" />
+			<span class="ui-segment__label">{{ option.label }}</span>
 		</button>
 	</div>
 </template>
@@ -77,77 +72,69 @@ function onKeydown(event: KeyboardEvent, index: number) {
 	position: relative;
 	isolation: isolate;
 	display: flex;
-	gap: var(--space-1);
-	padding: var(--space-1);
-	border-radius: var(--radius-capsule);
-	background: var(--fill-secondary);
+	padding: 4px;
+	border-radius: var(--radius-control);
+	background: var(--surface-field);
 }
 
-/* The segments share the width equally, so the thumb's place follows from the index alone */
+/* The segments share the width equally, so the thumb's edges follow from the index alone. The
+   edge ahead is quicker than the one behind: the thumb stretches as it goes. */
 .ui-segmented__thumb {
+	--one: calc((100% - 8px) / var(--count));
 	position: absolute;
-	top: var(--space-1);
-	bottom: var(--space-1);
-	left: var(--space-1);
-	width: calc((100% - (var(--count) + 1) * var(--space-1)) / var(--count));
-	border-radius: var(--radius-capsule);
-	background: var(--segment-selected);
-	box-shadow: var(--shadow-segment);
-	transform: translateX(calc(var(--index) * (100% + var(--space-1))));
+	z-index: -1;
+	top: 4px;
+	bottom: 4px;
+	left: calc(4px + var(--index) * var(--one));
+	right: calc(4px + (var(--count) - 1 - var(--index)) * var(--one));
+	border-radius: var(--radius-segment);
+	background: var(--text-primary);
 	transition:
-		transform var(--duration-slow) var(--ease-spring),
-		scale var(--duration-base) var(--ease-spring),
-		background var(--duration-base);
-	pointer-events: none;
+		left 140ms var(--ease-out),
+		right 260ms var(--ease-out);
 }
-
-/* Pressing the track squeezes the thumb a little, as on iOS */
-.ui-segmented:active .ui-segmented__thumb {
-	scale: 0.96;
+.is-forwards .ui-segmented__thumb {
+	transition:
+		left 260ms var(--ease-out),
+		right 140ms var(--ease-out);
 }
 
 .ui-segment {
 	flex: 1 1 0;
 	min-width: 0;
-	display: inline-flex;
+	min-height: 48px;
+	display: flex;
+	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-2);
-	padding: 0 var(--space-3);
+	padding: 0 var(--space-1);
 	border: none;
-	border-radius: var(--radius-capsule);
-	background: transparent;
+	border-radius: var(--radius-segment);
+	background: none;
 	color: var(--text-secondary);
-	font-size: var(--font-size-subhead);
-	font-weight: var(--font-weight-semibold);
+	font: var(--type-label);
+	cursor: pointer;
+	transition: color var(--duration-quick);
+}
+.ui-segment__label {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
-	transition:
-		color var(--duration-base) var(--ease-out),
-		font-weight var(--duration-base) var(--ease-out);
 }
-
-.ui-segmented--sm .ui-segment {
-	height: var(--size-control-sm);
+.has-pictures .ui-segment {
+	gap: 6px;
+	padding: 4px 4px 6px;
 }
-.ui-segmented--md .ui-segment {
-	height: 40px;
+@media (hover: hover) {
+	.ui-segment:hover {
+		color: var(--text-primary);
+	}
 }
-.ui-segmented--lg .ui-segment {
-	height: var(--size-control-md);
-	font-size: var(--font-size-callout);
-}
-
-/* The weight eases too: Nunito is a variable font */
 .ui-segment.is-selected {
-	color: var(--text-primary);
-	font-weight: var(--font-weight-bold);
+	color: var(--text-inverse);
 }
-
-/* The thumb is the feedback: segments do not swell, and the chosen one shows no veil */
-.ui-segment:active:not(:disabled) {
-	transform: none;
-}
-.ui-segment.is-selected::before {
-	display: none;
+.ui-segment:focus-visible {
+	outline-offset: -3px;
 }
 </style>

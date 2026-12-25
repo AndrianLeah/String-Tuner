@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import UiIcon from './UiIcon.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import UiLampKey from './UiLampKey.vue'
 
 /**
- * A number stepped between two bounds: − and + on either side of the value, in the grey track of
- * the segmented control. It is a spin button: the arrow keys step it, Home and End go to the
- * bounds. The buttons are for pointers and stay out of the Tab order; a tap hands focus to the
- * value, so a button dimmed at a bound never holds it.
+ * A number stepped between two bounds: − and + at the ends of a field, the value in the middle. A
+ * key held down goes on by itself, then faster. It is a spin button: the arrow keys step it, Home
+ * and End go to the bounds. The keys are for pointers and stay out of the Tab order; a tap hands
+ * focus to the value, so a key dimmed at a bound never holds it.
  */
 const props = withDefaults(
 	defineProps<{
@@ -29,15 +29,55 @@ const field = ref<HTMLElement | null>(null)
 const atMin = computed(() => model.value <= props.min)
 const atMax = computed(() => model.value >= props.max)
 
+/** Where the value comes from as it changes, or that it cannot go further */
+const moved = ref<'up' | 'down' | 'edge' | null>(null)
+/** Starts the movement again even when the last one was the same */
+const moves = ref(0)
+
 function set(value: number) {
 	const next = Math.min(props.max, Math.max(props.min, value))
+	moved.value = next === model.value ? 'edge' : next > model.value ? 'up' : 'down'
+	moves.value++
 	if (next !== model.value) model.value = next
 }
 
-function stepBy(direction: 1 | -1) {
-	set(model.value + direction * props.step)
+// ── A key held down ─────────────────────────────────────────────────────────
+const HOLD_MS = 400
+const REPEAT_MS = 80
+const FASTER_AFTER_MS = 2000
+const FASTER_MS = 20
+
+let timer: ReturnType<typeof setTimeout> | undefined
+/** The finger has already stepped the value: the click that ends it is not one more step */
+let held = false
+
+function press(direction: 1 | -1, event: PointerEvent) {
+	letGo()
+	held = false
+	if (event.button !== 0) return
+	const since = Date.now()
+	const again = () => {
+		held = true
+		set(model.value + direction * props.step)
+		const fast = Date.now() - since > FASTER_AFTER_MS
+		timer = setTimeout(again, fast ? FASTER_MS : REPEAT_MS)
+	}
+	timer = setTimeout(again, HOLD_MS)
+}
+
+function letGo() {
+	clearTimeout(timer)
+}
+
+function tap(direction: 1 | -1) {
+	letGo()
+	if (!held) set(model.value + direction * props.step)
+	held = false
 	field.value?.focus()
 }
+
+watch([atMin, atMax], ([min, max]) => (min || max) && letGo())
+onBeforeUnmount(letGo)
 
 function onKeydown(event: KeyboardEvent) {
 	const targets: Record<string, number | undefined> = {
@@ -57,17 +97,19 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
 	<div class="ui-stepper">
-		<button
-			type="button"
-			class="ui-stepper__button ui-pressable"
+		<UiLampKey
+			icon="minus"
+			:label="decrementLabel"
+			:round="false"
 			tabindex="-1"
-			:aria-label="decrementLabel"
-			:title="decrementLabel"
 			:disabled="atMin"
-			@click="stepBy(-1)"
-		>
-			<UiIcon name="minus" :size="20" />
-		</button>
+			@pointerdown="press(-1, $event)"
+			@pointerup="letGo"
+			@pointerleave="letGo"
+			@pointercancel="letGo"
+			@contextmenu.prevent
+			@click="tap(-1)"
+		/>
 		<div
 			ref="field"
 			class="ui-stepper__value"
@@ -80,19 +122,21 @@ function onKeydown(event: KeyboardEvent) {
 			:aria-valuetext="valueText"
 			@keydown="onKeydown"
 		>
-			{{ valueText ?? model }}
+			<span :key="moves" :class="moved && `is-${moved}`">{{ valueText ?? model }}</span>
 		</div>
-		<button
-			type="button"
-			class="ui-stepper__button ui-pressable"
+		<UiLampKey
+			icon="plus"
+			:label="incrementLabel"
+			:round="false"
 			tabindex="-1"
-			:aria-label="incrementLabel"
-			:title="incrementLabel"
 			:disabled="atMax"
-			@click="stepBy(1)"
-		>
-			<UiIcon name="plus" :size="20" />
-		</button>
+			@pointerdown="press(1, $event)"
+			@pointerup="letGo"
+			@pointerleave="letGo"
+			@pointercancel="letGo"
+			@contextmenu.prevent
+			@click="tap(1)"
+		/>
 	</div>
 </template>
 
@@ -100,26 +144,10 @@ function onKeydown(event: KeyboardEvent) {
 .ui-stepper {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
-	padding: var(--space-1);
-	border-radius: var(--radius-capsule);
-	background: var(--fill-secondary);
-}
-
-.ui-stepper__button {
-	flex: none;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: var(--size-control-md);
-	height: var(--size-control-md);
-	padding: 0;
-	border: none;
-	border-radius: var(--radius-capsule);
-	background: transparent;
-	color: var(--text-secondary);
-	/* Quick taps step the value instead of zooming the page */
-	touch-action: manipulation;
+	height: var(--size-control);
+	padding: 4px;
+	border-radius: var(--radius-control);
+	background: var(--surface-field);
 }
 
 .ui-stepper__value {
@@ -129,12 +157,46 @@ function onKeydown(event: KeyboardEvent) {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: var(--radius-capsule);
+	overflow: hidden;
+	border-radius: var(--radius-segment);
 	color: var(--text-primary);
-	font-size: var(--font-size-callout);
-	font-weight: var(--font-weight-bold);
+	font: var(--type-main);
 	/* The digits keep their places as the value steps */
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+
+/* The value comes in from the side of the key, and nudges at the bounds */
+.is-up {
+	animation: from-the-right 160ms var(--ease-out);
+}
+.is-down {
+	animation: from-the-left 160ms var(--ease-out);
+}
+.is-edge {
+	animation: edge 260ms linear;
+}
+@keyframes from-the-right {
+	from {
+		opacity: 0;
+		transform: translateX(22px);
+	}
+}
+@keyframes from-the-left {
+	from {
+		opacity: 0;
+		transform: translateX(-22px);
+	}
+}
+@keyframes edge {
+	25% {
+		transform: translateX(7px);
+	}
+	55% {
+		transform: translateX(-4px);
+	}
+	80% {
+		transform: translateX(2px);
+	}
 }
 </style>

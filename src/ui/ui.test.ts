@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { fakeCanvas } from '../test/canvas'
 import UiButton from './UiButton.vue'
+import UiDialog from './UiDialog.vue'
 import UiIcon from './UiIcon.vue'
+import UiLampKey from './UiLampKey.vue'
 import UiListRow from './UiListRow.vue'
 import UiSearchField from './UiSearchField.vue'
 import UiSegmentedControl from './UiSegmentedControl.vue'
@@ -11,6 +14,7 @@ import UiSheet from './UiSheet.vue'
 import UiStatusPill from './UiStatusPill.vue'
 import UiStepper from './UiStepper.vue'
 import UiSurface from './UiSurface.vue'
+import UiToggle from './UiToggle.vue'
 import { ICONS } from './icons'
 
 describe('UiIcon', () => {
@@ -50,21 +54,127 @@ describe('UiSurface', () => {
 })
 
 describe('UiButton', () => {
-	it('is busy, not clickable, and shows a spinner while loading', async () => {
+	it('is busy and not clickable while loading', async () => {
 		const button = mount(UiButton, { props: { loading: true }, slots: { default: 'Starting…' } })
 		expect(button.attributes('aria-busy')).toBe('true')
 		expect(button.attributes('disabled')).toBeDefined()
-		expect(button.find('.ui-button__spinner').exists()).toBe(true)
 		await button.setProps({ loading: false })
 		expect(button.attributes('aria-busy')).toBeUndefined()
-		expect(button.find('.ui-button__spinner').exists()).toBe(false)
 	})
 
-	it('has a prominent and a neutral variant', () => {
-		expect(mount(UiButton, { props: { variant: 'primary' } }).classes()).toContain(
-			'ui-button--primary',
+	it('is the main action, a plain one or one that cannot be undone', () => {
+		for (const variant of ['main', 'plain', 'danger'] as const) {
+			expect(mount(UiButton, { props: { variant } }).classes()).toContain(`ui-button--${variant}`)
+		}
+		expect(mount(UiButton).classes()).toContain('ui-button--plain')
+	})
+})
+
+describe('UiLampKey', () => {
+	it('is a button with a name; its picture is for the eyes only', () => {
+		const key = mount(UiLampKey, { props: { icon: 'settings', label: 'Settings' } })
+		expect(key.element.tagName).toBe('BUTTON')
+		expect(key.attributes()).toMatchObject({ type: 'button', 'aria-label': 'Settings' })
+		expect(key.attributes('aria-pressed')).toBeUndefined()
+		expect(key.find('canvas').attributes('aria-hidden')).toBe('true')
+	})
+
+	it('says whether it is on, where it can be', async () => {
+		const key = mount(UiLampKey, { props: { icon: 'speaker', label: 'Hear it', active: false } })
+		expect(key.attributes('aria-pressed')).toBe('false')
+		await key.setProps({ active: true })
+		expect(key.attributes('aria-pressed')).toBe('true')
+	})
+
+	it('draws while a ring crosses it, then rests; a playing speaker goes on', async () => {
+		const { draw, frames } = fakeCanvas(48)
+		onTestFinished(() => {
+			vi.restoreAllMocks()
+			vi.unstubAllGlobals()
+		})
+		const key = mount(UiLampKey, {
+			props: { icon: 'speaker', label: 'Hear it', active: false },
+			attachTo: document.body,
+		})
+		draw(200)
+		expect(frames.size).toBe(0)
+		await key.trigger('pointerdown', { clientX: 10, clientY: 10 })
+		expect(draw(200)).toBeGreaterThan(20)
+		expect(frames.size).toBe(0)
+		await key.setProps({ active: true })
+		expect(draw(200)).toBe(200)
+		key.unmount()
+		expect(frames.size).toBe(0)
+	})
+})
+
+describe('UiToggle', () => {
+	it('is a switch with a name, a real button: Space and Enter work as on any other', async () => {
+		const toggle = mount(UiToggle, {
+			props: {
+				label: 'Vibrate',
+				modelValue: true,
+				'onUpdate:modelValue': (v: boolean) => toggle.setProps({ modelValue: v }),
+			},
+		})
+		expect(toggle.element.tagName).toBe('BUTTON')
+		expect(toggle.attributes()).toMatchObject({ role: 'switch', 'aria-checked': 'true' })
+		expect(toggle.text()).toBe('Vibrate')
+		await toggle.trigger('click')
+		expect(toggle.attributes('aria-checked')).toBe('false')
+	})
+})
+
+describe('UiDialog', () => {
+	const dialog = (main = {}) =>
+		mount(UiDialog, {
+			props: {
+				title: 'Delete this tuning?',
+				body: 'It cannot be brought back.',
+				main: { label: 'Delete', ...main },
+				quiet: { label: 'Keep' },
+			},
+			attachTo: document.body,
+		})
+
+	it('is an alert named by its question and explained by its text', () => {
+		const wrapper = dialog({ danger: true })
+		const alert = wrapper.find('[role=alertdialog]')
+		expect(alert.attributes('aria-modal')).toBe('true')
+		expect(wrapper.find(`#${alert.attributes('aria-labelledby')}`).text()).toBe(
+			'Delete this tuning?',
 		)
-		expect(mount(UiButton).classes()).toContain('ui-button--glass')
+		expect(wrapper.find(`#${alert.attributes('aria-describedby')}`).text()).toBe(
+			'It cannot be brought back.',
+		)
+		expect(wrapper.find('.ui-button--danger').text()).toBe('Delete')
+		wrapper.unmount()
+	})
+
+	it('answers with its two buttons; Escape and a tap outside take the question away', async () => {
+		const wrapper = dialog()
+		const [quiet, main] = wrapper.findAll('button')
+		await quiet.trigger('click')
+		await main.trigger('click')
+		await wrapper.find('[role=alertdialog]').trigger('keydown', { key: 'Escape' })
+		await wrapper.trigger('click')
+		expect(wrapper.emitted()).toMatchObject({ quiet: [[]], main: [[]], cancel: [[], []] })
+		wrapper.unmount()
+	})
+
+	it('takes the focus, keeps it, and gives it back', async () => {
+		const before = document.body.appendChild(document.createElement('button'))
+		before.focus()
+		const wrapper = dialog()
+		await nextTick()
+		expect(wrapper.element.contains(document.activeElement)).toBe(true)
+		const [quiet, main] = wrapper.findAll('button')
+		main.element.focus()
+		await main.trigger('keydown', { key: 'Tab' })
+		expect(document.activeElement).toBe(quiet.element)
+		wrapper.unmount()
+		expect(document.activeElement).toBe(before)
+		before.remove()
 	})
 })
 
@@ -106,6 +216,18 @@ describe('UiSegmentedControl', () => {
 		await wrapper.findAll('[role=radio]')[2].trigger('click')
 		expect(style()).toContain('--index: 2')
 		wrapper.unmount()
+	})
+
+	it('can show a picture over each label', () => {
+		const wrapper = mount(UiSegmentedControl, {
+			props: { options, label: 'Letters', modelValue: 'a' },
+			slots: { picture: ({ option }: { option: { value: string } }) => `<${option.value}>` },
+		})
+		expect(wrapper.findAll('[role=radio]').map((r) => r.text())).toEqual([
+			'<a>Alpha',
+			'<b>Beta',
+			'<c>Gamma',
+		])
 	})
 
 	it('chooses by click and by arrow keys, wrapping around', async () => {
@@ -203,6 +325,88 @@ describe('UiStepper', () => {
 	})
 })
 
+describe('UiStepper, held', () => {
+	beforeEach(() => void vi.useFakeTimers())
+	afterEach(() => void vi.useRealTimers())
+
+	function held(modelValue: number, max = 480) {
+		const wrapper = mount(UiStepper, {
+			props: {
+				label: 'A4',
+				min: 400,
+				max,
+				decrementLabel: 'Lower',
+				incrementLabel: 'Higher',
+				modelValue,
+				'onUpdate:modelValue': (v: number) => wrapper.setProps({ modelValue: v }),
+			},
+			attachTo: document.body,
+		})
+		const value = () => Number(wrapper.find('[role=spinbutton]').attributes('aria-valuenow'))
+		/** The finger goes down and stays there */
+		const press = () => wrapper.findAll('button')[1].trigger('pointerdown', { button: 0 })
+		/** …and up: the browser then sends a click, unless the key was dimmed meanwhile */
+		const release = async () => {
+			await wrapper.findAll('button')[1].trigger('pointerup')
+			await wrapper.findAll('button')[1].trigger('click')
+		}
+		return { wrapper, value, press, release }
+	}
+
+	it('goes on by itself after a while, then faster, and stops with the finger', async () => {
+		const { wrapper, value, press, release } = held(400)
+		await press()
+		await vi.advanceTimersByTimeAsync(390)
+		expect(value()).toBe(400)
+		await vi.advanceTimersByTimeAsync(20 + 4 * 80)
+		expect(value()).toBe(405)
+		await vi.advanceTimersByTimeAsync(2000)
+		const [slow] = [value()]
+		await vi.advanceTimersByTimeAsync(200)
+		expect(value() - slow).toBeGreaterThanOrEqual(9)
+		await release()
+		const last = value()
+		await vi.advanceTimersByTimeAsync(3000)
+		expect(value()).toBe(last)
+		wrapper.unmount()
+	})
+
+	it('a short press is one step', async () => {
+		const { wrapper, value, press, release } = held(440)
+		await press()
+		await vi.advanceTimersByTimeAsync(100)
+		await release()
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(value()).toBe(441)
+		wrapper.unmount()
+	})
+
+	it('stops at the bound, and the next press starts afresh', async () => {
+		const { wrapper, value, press, release } = held(440, 443)
+		await press()
+		await vi.advanceTimersByTimeAsync(3000)
+		expect(value()).toBe(443)
+		await wrapper.findAll('button')[0].trigger('click')
+		await press()
+		await release()
+		expect(value()).toBe(443)
+		wrapper.unmount()
+	})
+
+	it('stops when the finger slides away, or the stepper goes', async () => {
+		const { wrapper, value, press } = held(440)
+		await press()
+		await vi.advanceTimersByTimeAsync(500)
+		await wrapper.findAll('button')[1].trigger('pointerleave')
+		const last = value()
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(value()).toBe(last)
+		await press()
+		wrapper.unmount()
+		expect(vi.getTimerCount()).toBe(0)
+	})
+})
+
 describe('UiSearchField', () => {
 	it('clears with its button, which only shows when there is text', async () => {
 		const field = mount(UiSearchField, {
@@ -219,11 +423,12 @@ describe('UiListRow', () => {
 	it('marks the selected row and keeps its action outside the row button', async () => {
 		const row = mount(UiListRow, {
 			props: { title: 'Standard', selected: true },
-			slots: { default: 'E4 B3', action: '<button class="delete">x</button>' },
+			slots: { default: 'E4 B3', meta: '6 str', action: '<button class="delete">x</button>' },
 		})
 		const main = row.find('.ui-list-row__main')
 		expect(main.attributes('aria-current')).toBe('true')
-		expect(main.find('.ui-list-row__check').exists()).toBe(true)
+		expect(main.find('.ui-mark').exists()).toBe(true)
+		expect(main.text()).toBe('StandardE4 B36 str')
 		expect(main.find('.delete').exists()).toBe(false)
 		await main.trigger('click')
 		expect(row.emitted('select')).toHaveLength(1)

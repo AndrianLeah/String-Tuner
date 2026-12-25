@@ -174,7 +174,7 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 					/>
 
 					<UiButton
-						:variant="isListening ? 'glass' : 'primary'"
+						:variant="isListening ? 'plain' : 'main'"
 						:loading="starting"
 						block
 						@click="toggle"

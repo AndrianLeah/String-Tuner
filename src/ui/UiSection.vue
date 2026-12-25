@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** A labelled group inside a sheet: a small uppercase label above its content. */
+/** A labelled group inside a sheet. */
 defineProps<{ label: string }>()
 </script>
 
 <template>
 	<section class="ui-section">
-		<h3 class="ui-section__label">{{ label }}</h3>
+		<h3>{{ label }}</h3>
 		<slot />
 	</section>
 </template>
@@ -16,13 +16,8 @@ defineProps<{ label: string }>()
 	flex-direction: column;
 	gap: var(--space-2);
 }
-
-.ui-section__label {
-	padding-inline: var(--space-1);
-	color: var(--text-tertiary);
-	font-size: var(--font-size-caption);
-	font-weight: var(--font-weight-bold);
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+h3 {
+	color: var(--text-secondary);
+	font: var(--type-small);
 }
 </style>

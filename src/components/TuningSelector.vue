@@ -71,9 +71,6 @@ function handleSelect(id: string) {
 				:options="categoryOptions"
 				:label="t('selector.title')"
 			/>
-		</template>
-
-		<template #subheader>
 			<UiSearchField
 				v-model="search"
 				:placeholder="t('selector.searchPlaceholder')"
