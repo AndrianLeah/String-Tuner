@@ -18,7 +18,7 @@
 - In tune within ±3 cents by default, out again 1 cent further (±4).
 - Six guitar strings already in tune take 10 s or less. First load under 200 KB.
 - Storage keys `string-tuner-settings` and `string-tuner-config` and what is saved in them keep working.
-- Every text in English, Italian and Chinese; `locales.test.ts` demands the same keys and `{placeholders}`. English and Italian texts are the ones in the spec, word for word.
+- English is the base; the app speaks the 15 languages of Andrian's Android TV apps from Task 23 on. Until then every new text is written in English, Italian and Chinese; `locales.test.ts` demands the same keys and `{placeholders}`. English and Italian texts are the ones in the spec, word for word.
 - Orange is off pitch, green is in tune, white is everything else. Never colour alone.
 - Text contrast 4.5:1, lit lamps and symbols 3:1, in both themes. With reduced motion nothing moves.
 - Before adding an instrument: tests on real recordings. None in this plan.
@@ -532,6 +532,25 @@ it('a link opened while tuning stops the tuner first', …)
 - [ ] **Step 1: Failing tests:** order and names as drawn: Panel, In tune within, Reference pitch, Capo, Note names, Vibrate when in tune, Theme, Language; the three views are small panels that move, and stand still with reduced motion; the vibration row is absent without `navigator.vibrate`; A4 goes from 400 to 480; "No capo", then "Capo 1"; every change works at once and survives a restart.
 - [ ] **Step 2–4:** FAIL → implement → PASS. Then remove the old pieces; `grep -rn "glass\|nunito\|resonance" src index.html package.json` finds nothing, and lint and build pass.
 - [ ] **Step 5: Commit** "Redraw Settings and remove the last of the old look".
+
+### Task 23: Fifteen languages (after Task 18, before Task 19)
+
+Asked for by Andrian on 2026-12-25. It comes here because every text is final by now, so each is translated once.
+
+**Files:** Create `src/data/languages.ts`, `languages.test.ts`, `src/locales/{es,pt-BR,fr,de,nl,pl,tr,ru,uk,ja,ko,zh-Hans,zh-Hant}.json` (`zh.json` becomes `zh-Hans.json`); modify `src/i18n.ts`, `useSettings.ts`, `SettingsMenu.vue`, `src/main.ts`, `locales.test.ts`, tests
+
+**Interfaces:**
+
+```ts
+LANGUAGES: readonly { code: AppLanguage; name: string }[]   // each name in its own language, English first
+deviceLanguage(preferred: readonly string[]): AppLanguage    // the first one we speak, else 'en'
+showLanguage(code: AppLanguage): Promise<void>               // loads its texts, then changes; English stays the fallback
+```
+
+- [ ] **Step 1: Failing tests:** the 15 languages have exactly the English keys and placeholders, and no text is empty; `deviceLanguage(['pt-PT'])` is `pt-BR`, `['zh-TW']` and `['zh-HK']` are `zh-Hant`, `['zh']` and `['zh-CN']` are `zh-Hans`, `['sv', 'de-AT']` is `de`, `['sv']` is `en`; a saved `zh` becomes `zh-Hans`; a language chosen in Settings survives a restart; if its file cannot be loaded, the app opens in English; numbers in the app follow the language (`2,5` in German).
+- [ ] **Step 2–4:** FAIL → implement → PASS. English is in the first download, each other language is a file of its own, loaded when used and kept for offline. Settings → Language opens the list of the 15 names, the current one marked.
+- [ ] **Step 5: Look** at every screen in the longest languages (German, Russian, Ukrainian, Polish) at 320 px, and in Japanese, Korean and both Chinese: nothing cut, nothing overlapping.
+- [ ] **Step 6: Commit** "Speak fifteen languages".
 
 ### Task 19: The new icon everywhere
 

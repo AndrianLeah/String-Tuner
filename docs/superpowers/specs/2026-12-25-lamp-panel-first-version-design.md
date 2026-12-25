@@ -30,12 +30,14 @@ A test on the virtual guitar found a second weak point: **the green light can be
 
 **Not in this version:** new instruments (see the rule below), 12-string guitar, historical temperaments, metronome, chords, the Android release.
 
+**Added by Andrian on 2026-12-25: fifteen languages,** those of the Android TV apps. English is the base; then Italian, Spanish, Brazilian Portuguese, French, German, Dutch, Polish, Turkish, Russian, Ukrainian, Japanese, Korean, Simplified and Traditional Chinese. The app follows the device's language, uses English when it is none of these, and one can be chosen in Settings.
+
 **Never:** ads, accounts, tracking, sound leaving the device, a paid feature.
 
 ## What stays as it is
 
 - How the pitch is measured, and the hold time of each instrument (0.6 to 1.2 s). ±3 cents stays the normal tolerance, out again past ±4.
-- The four instruments, the 31 tunings, the custom tunings already saved, search, three languages.
+- The four instruments, the 31 tunings, the custom tunings already saved, search.
 - The first launch follows the device's light or dark theme; Settings changes it.
 - When every string is tuned, the message shows for 2 seconds and the app stops by itself.
 - Storage keys and formats: nobody loses their settings.
@@ -244,7 +246,7 @@ The method and every result go in `docs/accuracy.md`, linked from the README, wi
 - An own tuning can be made, changed, shared, opened from its link and deleted, and is still there after a restart.
 - Six guitar strings already in tune still take 10 s or less (9.2 s today). Accuracy on synthetic sounds is no worse than today.
 - With the network off, a site visited once opens and tunes.
-- Every screen in the file matches the app, in both themes and at every size, in the three languages.
+- Every screen in the file matches the app, in both themes and at every size, in the fifteen languages.
 - The whole test suite, the type check, the lint and the build pass.
 - First load stays under 200 KB (150 KB today).
 
