@@ -20,7 +20,7 @@ let previous: { stop(): void } | null = null
 
 export async function openTuner(tuning: TuningPreset, room: InstrumentOptions = {}) {
 	const instrument = new VirtualInstrument(room)
-	installFakeAudio(instrument)
+	const { context, track } = installFakeAudio(instrument)
 	previous?.stop()
 	const active = ref(tuning)
 	const tuner = useTuner(active)
@@ -56,6 +56,9 @@ export async function openTuner(tuning: TuningPreset, room: InstrumentOptions = 
 		active,
 		tuner,
 		instrument,
+		/** The sound's own clock, and the microphone's track */
+		context,
+		track,
 		run,
 		runUntil,
 		/** Pluck string `index`, `cents` away from where it should be */

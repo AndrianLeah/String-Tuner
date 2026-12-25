@@ -12,7 +12,7 @@ A chromatic instrument tuner that runs in the browser and on Android. It listens
 - Multiple instrument categories: guitar, bass, ukulele, and violin — each with tailored signal-processing parameters
 - Preset tunings (Standard, Drop D, Half Step Down, Open tunings, scordatura variants, and more)
 - Reference pitch calibration, as on a pedal tuner: A4 from 436 to 445 Hz in 1 Hz steps (440 by default), and every string's target follows it
-- Any string, in any order: pluck one and the tuner knows which it is, even while others are still ringing; tap a string to lock it, and only that one is read
+- Any string, in any order: pluck one and the tuner knows which it is, even while others are still ringing; tap a string to lock it, and only that one is read, its harmonic at the 12th fret included
 - A string is confirmed only once its pitch has settled: a hard pluck starts sharp and falls, and one that would end flat is not passed on its way down
 - Visual stability ring (fills as pitch holds steady) and cents needle with opacity tied to signal confidence
 - Per-string tuned status — confirmed strings turn green with a check, and lose it if they are played again and stay out of tune
@@ -108,9 +108,10 @@ A new note says which string is being tuned; from then on every stage is aimed a
 ### Engine (per frame)
 
 - **Which string** — the one nearest to the note that has just started, or the locked one. Of two strings with the same note, the one still to tune. A pitch that jumps by more than 150¢ with no new note is another string still ringing, and is ignored.
+- **Close neighbours** — two strings a tone apart (G and A of a ukulele, G and A in DADGAD) ringing together pull each other's pitch by up to half a semitone, and each harmonic by its own amount. For 5 s after one of them is played, a reading of the other counts only when its harmonics agree within 3 cents: until then the string is shown without advice.
 
 9. **Clarity gate** — 0.85 to start a reading, 0.75 to carry one on through the tail of the note (violin: 0.80 / 0.70). Another string ringing as loud lowers the clarity of the whole sound without spoiling the narrow-band pitch, so a frame down to 0.55 still counts when its harmonics agree within a cent.
-10. **Range** — up to a fifth either way reads as this string (direction to turn); a pitch an octave up (±300¢) is its 2nd harmonic. Anything else, or a phantom, is ignored.
+10. **Range** — up to a fifth either way reads as this string (direction to turn); a pitch an octave up (±300¢) is its 2nd harmonic. Anything else, or a phantom, is ignored. A harmonic played at the 12th fret is a new note an octave up: it is read as the string only when that string is locked, because the same pitch can also be another string, tuned a tone down.
 11. **Median of 5 readings** — a single wrong frame never shows.
 12. **Needle smoothing** — 60 ms when steady, 25 ms while the pitch moves (a peg being turned); slower for readings whose harmonics disagree (noise).
 13. **In tune** — within ±3 cents after at least 3 readings, staying in until ±4 cents (no flicker at the edge); confirmed after a hold time in tune. While the pitch is falling so fast that it would end below the tolerance (`src/tuner/settle.ts`), that time runs backwards.
@@ -132,7 +133,8 @@ A new note says which string is being tuned; from then on every stage is aimed a
 | Error on a held note | < 0.03 cent on guitar; < 0.2 cent in a noisy room (< 0.5 on ukulele) |
 | First reading after a pluck | 80–220 ms on guitar, already within half a cent; 0.15–0.36 s on bass |
 | Needle behind a peg being turned | 130–220 ms |
-| String recognised while any other rings | all 66 pairs of strings (guitar, ukulele, bass, violin), in tune and 40 cents flat |
+| String recognised while any other rings | all 66 pairs of strings (guitar, ukulele, bass, violin), in tune and 40 cents flat, equally loud, 1.2 s apart |
+| Told to turn the peg of a string in tune, 0.3 to 0.8 s after any other | never, equally loud or a third softer (guitar, DADGAD, ukulele, bass) |
 | Six guitar strings, one pluck each, in any order | under 10 s |
 | Plucked hard, ending 5 to 8 cents flat | never confirmed on the way down |
 | Previous string ringing 6 dB down | < 1 cent of error (a period method alone: 15–22 cents) |

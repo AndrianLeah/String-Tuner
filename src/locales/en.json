@@ -38,6 +38,10 @@
 			"title": "The microphone stopped",
 			"body": "Start again when you are ready."
 		},
+		"silent": {
+			"title": "No sound from the microphone",
+			"body": "Check that it is not switched off or in use by another app, then try again."
+		},
 		"retry": "Try again"
 	},
 	"selector": {

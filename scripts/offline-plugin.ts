@@ -23,12 +23,13 @@ export function offline(): Plugin {
 				.map((file) => file.replaceAll(path.sep, '/'))
 				.filter((file) => !LEFT_OUT.some((pattern) => pattern.test(file)))
 				.sort()
-			const hash = createHash('sha256')
-			for (const file of files) hash.update(file).update(readFileSync(path.join(folder, file)))
-			// The page is kept under the address people open
-			const addresses = files.map((file) => (file === 'index.html' ? '' : file))
-			const version = hash.digest('hex').slice(0, 12)
-			writeFileSync(path.join(folder, 'sw.js'), workerSource(addresses, version))
+			const listed = files.map((file) => {
+				const sum = createHash('sha256').update(readFileSync(path.join(folder, file)))
+				// The page is kept under the address people open
+				return [file === 'index.html' ? '' : file, `sha256-${sum.digest('base64')}`] as const
+			})
+			const version = createHash('sha256').update(JSON.stringify(listed)).digest('hex').slice(0, 12)
+			writeFileSync(path.join(folder, 'sw.js'), workerSource(listed, version))
 		},
 	}
 }

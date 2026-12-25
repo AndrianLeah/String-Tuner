@@ -6,6 +6,7 @@ import { nextTick, ref } from 'vue'
 import GuitarTuner from '../components/GuitarTuner.vue'
 import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import { i18n } from '../i18n'
+import { openTuner } from '../test/session'
 import { installFakeAudio, VirtualInstrument } from '../test/virtualInstrument'
 import { useTuner } from './useTuner'
 
@@ -13,6 +14,8 @@ const platform = vi.hoisted(() => ({ name: 'web' }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => platform.name } }))
 
 const GUITAR = PRESET_TUNINGS.find((t) => t.id === 'std6') as TuningPreset
+
+type Session = Awaited<ReturnType<typeof openTuner>>
 
 /** The browser refuses the microphone, in its own words */
 function refuse(name: string) {
@@ -97,6 +100,66 @@ describe('the microphone stops while listening', () => {
 	})
 })
 
+describe('the sound stops without a word', () => {
+	it.each([
+		['its clock', (s: Session) => (s.context.state = 'interrupted')],
+		['the microphone, muted by a call', (s: Session) => (s.track.muted = true)],
+	])('%s: nothing is confirmed from it, and after 2 seconds it is said', async (_what, stop) => {
+		const session = await openTuner(GUITAR)
+		session.pluck(1)
+		session.run(400)
+		expect(session.tuner.hint.value).toBe('in-range')
+		stop(session)
+		if (session.track.muted) session.instrument.mute()
+		session.run(1700)
+		expect(session.tuner.tunedStrings.value.size).toBe(0)
+		expect(session.tuner.hint.value).toBeNull()
+		expect(session.tuner.isListening.value).toBe(true)
+		session.run(800)
+		expect(session.tuner.isListening.value).toBe(false)
+		expect(session.tuner.problem.value).toBe('lost')
+	})
+
+	it('a moment without it is no reason to stop: it is asked to go on, and does', async () => {
+		const session = await openTuner(GUITAR)
+		session.context.resume.mockImplementation(async () => {
+			session.context.state = 'running'
+		})
+		session.run(300)
+		session.context.state = 'suspended'
+		await vi.advanceTimersByTimeAsync(600)
+		expect(session.context.resume).toHaveBeenCalled()
+		session.pluck(1)
+		session.run(1600)
+		expect(session.tuner.tunedStrings.value.has(1)).toBe(true)
+	})
+
+	it('coming back from a locked phone counts from then, not from when it was locked', async () => {
+		const session = await openTuner(GUITAR)
+		session.run(300)
+		session.context.state = 'suspended'
+		// The page sleeps: no ticks at all for a minute
+		const frame = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((next) => {
+			frame.mockRestore()
+			return Number(setTimeout(() => next(performance.now()), 60_000))
+		})
+		await vi.advanceTimersByTimeAsync(61_000)
+		expect(session.tuner.isListening.value).toBe(true)
+		session.context.state = 'running'
+		session.run(3000)
+		expect(session.tuner.problem.value).toBeNull()
+	})
+
+	it('nothing but zeros, as from a microphone switched off: said after 8 seconds', async () => {
+		const session = await openTuner(GUITAR, { noise: 0 })
+		session.run(7500)
+		expect(session.tuner.isListening.value).toBe(true)
+		session.run(800)
+		expect(session.tuner.isListening.value).toBe(false)
+		expect(session.tuner.problem.value).toBe('silent')
+	})
+})
+
 it('starting again clears the problem', async () => {
 	refuse('NotAllowedError')
 	const tuner = useTuner(ref(GUITAR))
@@ -142,6 +205,17 @@ describe('what the player reads', () => {
 		await press()
 		expect(text()).toContain('Il microfono è occupato')
 		expect(text()).toContain('Riprova')
+		wrapper.unmount()
+	})
+
+	it('a microphone that gives no sound: to look whether it is switched off', async () => {
+		installFakeAudio(new VirtualInstrument({ noise: 0 }))
+		const { text, press, wrapper } = screen()
+		await press()
+		await vi.advanceTimersByTimeAsync(8500)
+		await nextTick()
+		expect(text()).toContain('No sound from the microphone')
+		expect(text()).toContain('Check that it is not switched off')
 		wrapper.unmount()
 	})
 

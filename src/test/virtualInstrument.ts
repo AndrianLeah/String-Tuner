@@ -211,22 +211,35 @@ export class VirtualInstrument {
  * Call after vi.useFakeTimers(); undo with vi.unstubAllGlobals().
  */
 export function installFakeAudio(instrument: VirtualInstrument) {
-	/** The microphone's track: `endTrack` is what a call or a headset pulled out does to it */
-	const track = Object.assign(new EventTarget(), { stop() {} })
+	/** The microphone's track: `endTrack` is what a headset pulled out does to it, `muted` a call */
+	const track = Object.assign(new EventTarget(), { stop() {}, muted: false })
 	class FakeNode {
 		connect() {}
 	}
 	class FakeAnalyser extends FakeNode {
 		fftSize = 2048
 		getFloatTimeDomainData(buffer: Float32Array) {
-			instrument.fill(buffer)
+			if (context.state === 'running') {
+				instrument.fill(buffer)
+				clock.frozen = buffer.slice()
+			} else {
+				buffer.set(clock.frozen)
+			}
 		}
 	}
-	/** What the tests see of the sound's own clock, which a locked phone stops */
+	/**
+	 * What the tests see of the sound's own clock, which a locked phone or a call stops: while it
+	 * is not running, the analyser gives the same samples over and over
+	 */
 	const context = { state: 'running', resume: vi.fn(async () => {}) }
+	const clock = { now: 0, frozen: new Float32Array(0) }
 	class FakeAudioContext {
 		get state() {
 			return context.state
+		}
+		get currentTime() {
+			if (context.state === 'running') clock.now = performance.now() / 1000
+			return clock.now
 		}
 		resume = context.resume
 		sampleRate = instrument.sampleRate
@@ -249,5 +262,5 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 		setTimeout(() => cb(performance.now()), 16),
 	)
 	vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
-	return { endTrack: () => track.dispatchEvent(new Event('ended')), context }
+	return { endTrack: () => track.dispatchEvent(new Event('ended')), track, context }
 }

@@ -22,6 +22,9 @@
  *  - Range: up to a fifth either way reads as this string, so a string far off still gets its
  *    "tune up / tune down". A pitch an octave up (±300¢) is its 2nd harmonic, read as the
  *    string. Anything else is another note, and is ignored.
+ *  - Close neighbours: two strings a tone apart ringing together pull each other's pitch by up to
+ *    half a semitone, and each harmonic by its own amount. For a while after one of them, a
+ *    reading counts only when its harmonics agree.
  *  - Other strings: a pitch moves as fast as a peg turns. One that jumps with no new note is
  *    another string, heard once this one has died away, and is ignored. So is a pitch with
  *    almost nothing at its fundamental and octave: strings ringing together whose sum repeats
@@ -83,6 +86,19 @@ const MIN_FUNDAMENTAL_SHARE = 0.05
 const CONSISTENT_SPREAD_CENTS = 1
 /** …but not below this clarity: the string must still be a good part of what is heard */
 const BLEND_MIN_CLARITY = 0.55
+/**
+ * A note this close (cents) to the one being read, and struck less than this long (ms) ago, may
+ * still be in the measurement: its band reaches that far. Nearer, it is the same string.
+ */
+const NEIGHBOUR_CENTS = { from: 50, to: 300 }
+const NEIGHBOUR_RINGS_MS = 5000
+/** With such a neighbour, the harmonics must agree within this (cents) for a reading to count */
+const NEIGHBOUR_SPREAD_CENTS = 3
+/**
+ * A note belongs to the octave of the locked string, as its harmonic at the 12th fret does, when
+ * it is nearer to that octave than to any other string by at least this (cents)
+ */
+const OCTAVE_MARGIN_CENTS = 50
 /** Harmonics this far apart (cents) halve the trust in a reading */
 const HALF_TRUST_SPREAD_CENTS = 2
 /** Readings in the median filter (~80 ms) */
@@ -138,6 +154,8 @@ export interface TickCounters {
 	silence: number
 	/** A pitch, too unclear to trust */
 	unclear: number
+	/** A pitch pulled off by a string a tone away */
+	pulled: number
 	/** Another note, beyond a fifth from the string */
 	offRange: number
 	/** Another string still ringing */
@@ -214,6 +232,7 @@ export function createTunerEngine(
 		octaveFolded: 0,
 		silence: 0,
 		unclear: 0,
+		pulled: 0,
 		offRange: 0,
 		ringing: 0,
 		phantom: 0,
@@ -235,6 +254,8 @@ export function createTunerEngine(
 	 * string locked and not plucked since; Infinity while the note heard is another string's.
 	 */
 	let heardAt: number | null = null
+	/** The notes struck lately: their pitch (Hz) and when (ms) */
+	let struck: { pitch: number; at: number }[] = []
 	// --- Timing ---
 	let lastTick: number | null = null
 	let lastDisplayTime = -Infinity
@@ -275,6 +296,7 @@ export function createTunerEngine(
 		lockedIndex = null
 		tunedStrings = new Set()
 		allTuned = false
+		struck = []
 		readString(null)
 	}
 
@@ -305,11 +327,36 @@ export function createTunerEngine(
 		return nearest
 	}
 
+	/** Cents from the locked string, an octave up included; null for a note of another string */
+	function centsFromLocked(pitch: number): number | null {
+		const cents = centsOff(pitch, target())
+		if (Math.abs(cents) <= READ_RANGE_CENTS) return cents
+		const fromOctave = Math.abs(cents - 1200)
+		const isOctave =
+			fromOctave <= OCTAVE_FOLD_CENTS &&
+			tuning.tuning.every(
+				({ frequency }, index) =>
+					index === stringIndex ||
+					Math.abs(centsOff(pitch, frequency)) >= fromOctave + OCTAVE_MARGIN_CENTS,
+			)
+		return isOctave ? cents - 1200 : null
+	}
+
+	/** May a string about a tone from `pitch` still be ringing? */
+	function hasNeighbour(pitch: number, now: number): boolean {
+		return struck.some((note) => {
+			const away = Math.abs(centsOff(note.pitch, pitch))
+			const isClose = away >= NEIGHBOUR_CENTS.from && away <= NEIGHBOUR_CENTS.to
+			return isClose && now - note.at < NEIGHBOUR_RINGS_MS
+		})
+	}
+
 	/** A note has just started at `pitch` */
 	function noteStarted(pitch: number, now: number) {
+		struck = [...struck.filter(({ at }) => now - at < NEIGHBOUR_RINGS_MS), { pitch, at: now }]
 		if (lockedIndex !== null) {
-			const cents = centsOff(pitch, target())
-			if (Math.abs(cents) > READ_RANGE_CENTS) {
+			const cents = centsFromLocked(pitch)
+			if (cents === null) {
 				// Not the locked string: it carries on if it is sounding, or is still to be plucked
 				if (heardAt === null) heardAt = Infinity
 				return
@@ -373,6 +420,13 @@ export function createTunerEngine(
 		}
 		if (fundamentalShare < MIN_FUNDAMENTAL_SHARE) {
 			counters.phantom++
+			return null
+		}
+		if (
+			harmonicSpread > NEIGHBOUR_SPREAD_CENTS &&
+			hasNeighbour(frequencyAt(cents, target()), now)
+		) {
+			counters.pulled++
 			return null
 		}
 		heardAt = cents

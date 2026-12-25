@@ -38,6 +38,10 @@
 			"title": "Il microfono si è fermato",
 			"body": "Riavvia quando vuoi."
 		},
+		"silent": {
+			"title": "Nessun suono dal microfono",
+			"body": "Controlla che non sia spento o usato da un’altra app, poi riprova."
+		},
 		"retry": "Riprova"
 	},
 	"selector": {

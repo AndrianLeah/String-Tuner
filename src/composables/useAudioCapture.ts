@@ -7,7 +7,8 @@
  *   - Run the requestAnimationFrame tick loop at ~60fps
  *   - Low-pass the sound around the string (src/tuner/filter.ts), gate silence against the
  *     room's own noise level, run the pitch detector, deliver one AudioFrame per tick
- *   - Say what is wrong when the microphone cannot be opened, or stops by itself
+ *   - Say what is wrong when the microphone cannot be opened, or stops by itself, with or
+ *     without a word (src/tuner/soundWatch.ts)
  *   - Tell when a note starts (src/tuner/pluck.ts), and wait until the analysis holds only that
  *     note before giving its pitch
  *
@@ -26,6 +27,7 @@ import {
 import { FILTER_WARM_UP, lowPass } from '../tuner/filter'
 import { MIC_CONSTRAINTS } from '../tuner/micConstraints'
 import { createPluckFinder, type PitchRange, type PluckFinder } from '../tuner/pluck'
+import { createSoundWatch } from '../tuner/soundWatch'
 
 /**
  * Minimum ms between ticks. 16ms ≈ 60fps: fast enough to follow a peg being turned. The
@@ -82,8 +84,11 @@ const SILENT = {
 	onset: null,
 }
 
-/** Why there is no sound: refused, none there, taken by another app, anything else, or gone */
-export type MicProblem = 'blocked' | 'missing' | 'busy' | 'failed' | 'lost'
+/**
+ * Why there is no sound: refused, none there, taken by another app, anything else; or it had
+ * started, and is gone or gives nothing at all
+ */
+export type MicProblem = 'blocked' | 'missing' | 'busy' | 'failed' | 'lost' | 'silent'
 
 const PROBLEMS: Record<string, MicProblem> = {
 	NotAllowedError: 'blocked',
@@ -111,6 +116,7 @@ export function useAudioCapture() {
 	let targetHz = DEFAULT_TARGET_HZ
 	let range = DEFAULT_RANGE
 	let finder: PluckFinder | null = null
+	let look = createSoundWatch()
 	/** Until when (ms) a new note is too young to be read */
 	let youngUntil = 0
 	let onTick: ((frame: AudioFrame) => void) | null = null
@@ -137,11 +143,21 @@ export function useAudioCapture() {
 	}
 
 	function tick(timestamp: number) {
-		if (!analyser || !plan || !finder) return
+		if (!analyser || !plan || !finder || !audioCtx) return
 		animationId = requestAnimationFrame(tick)
 		if (timestamp - lastTickTime < TICK_INTERVAL_MS) return
 		lastTickTime = timestamp
 		analyser.getFloatTimeDomainData(raw)
+
+		const muted = stream?.getTracks().some((track) => track.muted) ?? false
+		const health = look({ clock: audioCtx.currentTime, muted, samples: raw }, timestamp)
+		if (health === 'lost' || health === 'silent') return onLost(health)
+		if (health === 'frozen') {
+			wakeUp()
+			// Time goes on without a sound: what was being read ends, as in a silence
+			onTick?.({ ...SILENT, rms: 0 })
+			return
+		}
 
 		// At 3× the string: the fundamental and first harmonics pass, the upper harmonics that
 		// mislead period detection are damped, and the detector can decimate without aliasing
@@ -195,10 +211,11 @@ export function useAudioCapture() {
 	}
 
 	/** A call came in, the headset was pulled out: the microphone is gone without our asking */
-	function onLost() {
+	function onLost(how: 'lost' | 'silent') {
 		stopCapture()
-		problem.value = 'lost'
+		problem.value = how
 	}
+	const onEnded = () => onLost('lost')
 
 	async function startCapture(
 		tickCallback: (frame: AudioFrame) => void,
@@ -214,7 +231,7 @@ export function useAudioCapture() {
 			const ctx = new AudioContext({ latencyHint: 'interactive' })
 			audioCtx = ctx
 			stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
-			for (const track of stream.getTracks()) track.addEventListener('ended', onLost)
+			for (const track of stream.getTracks()) track.addEventListener('ended', onEnded)
 			if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 
 			analyser = ctx.createAnalyser()
@@ -223,6 +240,7 @@ export function useAudioCapture() {
 			ctx.createMediaStreamSource(stream).connect(analyser)
 			applyTarget()
 			applyRange()
+			look = createSoundWatch()
 			youngUntil = 0
 
 			if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeUp)
@@ -242,7 +260,7 @@ export function useAudioCapture() {
 			animationId = null
 		}
 		for (const track of stream?.getTracks() ?? []) {
-			track.removeEventListener('ended', onLost)
+			track.removeEventListener('ended', onEnded)
 			track.stop()
 		}
 		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeUp)

@@ -14,6 +14,12 @@ interface FakeRequest {
 	mode: string
 }
 
+/** Stands for the sha256 that a browser checks */
+const sha256 = (body: string) => `sha256-${btoa(body)}`
+/** Files as the build lists them: the address, and what is in it */
+const listed = (files: Record<string, string>) =>
+	Object.entries(files).map(([file, body]) => [file, sha256(body)] as const)
+
 /** A browser with these files on the network and these caches from before */
 function browser(network: Record<string, string>, before: string[] = []) {
 	const stores = new Map<string, Map<string, string>>(before.map((name) => [name, new Map()]))
@@ -23,7 +29,12 @@ function browser(network: Record<string, string>, before: string[] = []) {
 		return {
 			async addAll(requests: Request[]) {
 				const found = requests.map((r) => [r.url, network[r.url]] as const)
-				if (found.some(([, body]) => body === undefined)) throw new TypeError('Failed to fetch')
+				found.forEach(([, body], i) => {
+					const { integrity } = requests[i]
+					if (body === undefined || (integrity && integrity !== sha256(body))) {
+						throw new TypeError('Failed to fetch')
+					}
+				})
 				for (const [url, body] of found) files.set(url, body)
 			},
 			match: async (url: string) => files.get(url),
@@ -67,11 +78,12 @@ function browser(network: Record<string, string>, before: string[] = []) {
 }
 
 const NETWORK = { [SCOPE]: 'page', [`${SCOPE}a.js`]: 'script' }
+const FILES = listed({ '': 'page', 'a.js': 'script' })
 
 describe('the offline worker', () => {
 	it('install: keeps every file, and does not take over', async () => {
 		const b = browser(NETWORK, ['string-tuner-v1'])
-		b.run(workerSource(['', 'a.js'], 'v2'))
+		b.run(workerSource(FILES, 'v2'))
 		await b.fire('install')
 		expect([...(b.stores.get('string-tuner-v2') ?? [])]).toEqual(Object.entries(NETWORK))
 		expect(b.self.skipWaiting).not.toHaveBeenCalled()
@@ -80,14 +92,14 @@ describe('the offline worker', () => {
 
 	it('activate: removes only its own older caches', async () => {
 		const b = browser(NETWORK, ['string-tuner-v1', 'other-app', 'string-tuner-v2'])
-		b.run(workerSource(['', 'a.js'], 'v2'))
+		b.run(workerSource(FILES, 'v2'))
 		await b.fire('activate')
 		expect([...b.stores.keys()]).toEqual(['other-app', 'string-tuner-v2'])
 	})
 
 	it('offline: opens the page and its files from the cache', async () => {
 		const b = browser(NETWORK)
-		b.run(workerSource(['', 'a.js'], 'v2'))
+		b.run(workerSource(FILES, 'v2'))
 		await b.fire('install')
 		expect(await b.ask({ url: SCOPE, mode: 'navigate' })).toBe('page')
 		expect(await b.ask({ url: `${SCOPE}?from=home`, mode: 'navigate' })).toBe('page')
@@ -97,14 +109,21 @@ describe('the offline worker', () => {
 
 	it('a failed download leaves the old version in place', async () => {
 		const b = browser({ [SCOPE]: 'page' }, ['string-tuner-v1'])
-		b.run(workerSource(['', 'a.js'], 'v2'))
+		b.run(workerSource(FILES, 'v2'))
 		await expect(b.fire('install')).rejects.toThrow()
 		expect(b.stores.has('string-tuner-v1')).toBe(true)
 	})
 
+	it('a page still from the version before is a failed download, not the new version', async () => {
+		const b = browser({ ...NETWORK, [SCOPE]: 'the old page' }, ['string-tuner-v1'])
+		b.run(workerSource(FILES, 'v2'))
+		await expect(b.fire('install')).rejects.toThrow()
+		expect(b.stores.get('string-tuner-v2')?.size ?? 0).toBe(0)
+	})
+
 	it('leaves other addresses alone', async () => {
 		const b = browser(NETWORK)
-		b.run(workerSource(['', 'a.js'], 'v2'))
+		b.run(workerSource(FILES, 'v2'))
 		await b.fire('install')
 		expect(await b.ask({ url: SCOPE, method: 'POST' })).toBeUndefined()
 		expect(await b.ask({ url: 'https://elsewhere.org/a.js' })).toBeUndefined()

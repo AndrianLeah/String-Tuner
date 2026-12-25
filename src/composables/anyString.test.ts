@@ -10,6 +10,7 @@ import type { PluckOptions } from '../test/virtualInstrument'
 
 const preset = (id: string) => PRESET_TUNINGS.find((t) => t.id === id) as TuningPreset
 const GUITAR = preset('std6')
+const UKULELE = { decay: 0.6, harmonics: [1, 0.3, 0.12, 0.05] }
 /** Longest a new note may take to be recognised */
 const RECOGNISED_MS = 130
 
@@ -49,7 +50,7 @@ afterEach(() => {
 
 describe.each([
 	['std6', {}],
-	['uke_std', { decay: 0.6, harmonics: [1, 0.3, 0.12, 0.05] }],
+	['uke_std', UKULELE],
 	['bass_std4', { decay: 2 }],
 	['violin_std', { harmonics: [1, 0.5, 0.33, 0.25, 0.2, 0.17] }],
 ] as [string, PluckOptions][])('%s: any string while any other rings', (id, sound) => {
@@ -72,6 +73,51 @@ describe.each([
 			expect(seen.hints, `${first} > ${second}`).not.toContain('in-range')
 		}
 	}, 30_000)
+})
+
+describe('a moment after another string, and softer', () => {
+	const dadgad = PRESET_TUNINGS.find((t) => t.name === 'DADGAD') as TuningPreset
+	it.each([
+		['std6', preset('std6'), {}],
+		['DADGAD, with two strings a tone apart', dadgad, {}],
+		['uke_std, with two strings a tone apart', preset('uke_std'), UKULELE],
+		['bass_std4', preset('bass_std4'), { decay: 2 }],
+	] as [string, TuningPreset, PluckOptions][])(
+		'%s: in tune, it is never told to turn a peg',
+		async (_name, tuning, sound) => {
+			const wrong: string[] = []
+			for (const [first, second] of allPairs(tuning)) {
+				for (const [gap, loud] of [
+					[300, 0.3],
+					[500, 0.2],
+					[800, 0.2],
+				]) {
+					const { pluck, run } = await openTuner(tuning)
+					run(300)
+					pluck(first, sound)
+					run(gap)
+					pluck(second, { ...sound, amplitude: loud })
+					const seen = run(1500).filter((s) => s.after >= RECOGNISED_MS && s.string === second)
+					const told = seen.filter((s) => s.hint === 'too-low' || s.hint === 'too-high')
+					if (told.length > 0) {
+						const worst = Math.max(...told.map((s) => Math.abs(s.cents ?? 0)))
+						wrong.push(`${first} > ${second}, ${gap} ms, ${loud}: ${worst.toFixed(1)}`)
+					}
+				}
+			}
+			expect(wrong).toEqual([])
+		},
+		30_000,
+	)
+
+	it('G and A of a ukulele: read as soon as the first has faded enough', async () => {
+		const { pluck, runUntil, tuner, run } = await openTuner(preset('uke_std'))
+		run(300)
+		pluck(0, UKULELE)
+		run(500)
+		pluck(3, UKULELE)
+		expect(runUntil(() => tuner.hint.value === 'in-range', 1500)).not.toBeNull()
+	})
 })
 
 describe('which string it is', () => {
@@ -254,6 +300,28 @@ describe('a locked string', () => {
 		run(300)
 		expect(tuner.hint.value).toBe('too-low')
 		expect(tuner.cents.value).toBe(-300)
+	})
+
+	it.each(['std6', 'bass_std4', 'uke_std', 'violin_std'])(
+		'%s: its harmonic at the 12th fret is read as the string',
+		async (id) => {
+			for (const index of preset(id).tuning.keys()) {
+				const { pluck, run, tuner } = await openTuner(preset(id))
+				tuner.toggleLock(index)
+				run(300)
+				pluck(index, { cents: 1200 - 12, amplitude: 0.15 })
+				run(500)
+				expect(tuner.hint.value, `string ${index}`).toBe('too-low')
+				expect(tuner.cents.value, `string ${index}`).toBeCloseTo(-12, -0.4)
+			}
+		},
+	)
+
+	it('low E locked, D plucked: a note near the octave is still another string', async () => {
+		const { pluck, run, tuner } = await openTuner(GUITAR)
+		tuner.toggleLock(0)
+		pluck(2)
+		expect(unique(run(1500).map((s) => s.hint))).toEqual([null])
 	})
 
 	it('a tap unlocks it, a tap on another moves the lock', async () => {

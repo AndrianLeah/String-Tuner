@@ -31,6 +31,8 @@ let done = new Set<string>()
 const skipped = new Set<string>()
 let lastId: string | null = null
 let session: { stop(): void; restart(): void } | null = null
+/** From the tap on Start until the microphone is open, or refused */
+let starting = false
 let state: TakeState = 'mute'
 /** The take being written, if any */
 let saving = Promise.resolve()
@@ -52,9 +54,10 @@ function show() {
 		$('take').dataset.state = state
 	}
 	buttons.start.hidden = !take
+	buttons.start.disabled = starting
 	buttons.start.textContent = running ? texts.pause : done.size > 0 ? texts.resume : texts.start
 	buttons.start.classList.toggle('main', !running)
-	buttons.again.hidden = !running || lastId === null
+	buttons.again.hidden = lastId === null
 	buttons.skip.hidden = !running || !take
 	buttons.save.hidden = running || done.size === 0
 	buttons.save.classList.toggle('main', !take)
@@ -91,7 +94,19 @@ async function keep(take: Take, samples: Float32Array, sampleRate: number) {
 }
 
 async function start() {
+	if (starting) return
+	starting = true
 	say()
+	show()
+	try {
+		await openSession()
+	} finally {
+		starting = false
+		show()
+	}
+}
+
+async function openSession() {
 	const context = new AudioContext()
 	let stream: MediaStream | null = null
 	try {
@@ -123,6 +138,8 @@ async function start() {
 	const screenOn = navigator.wakeLock?.request('screen').catch(() => null)
 	const tracks = stream.getTracks()
 	tracks.forEach((track) => track.addEventListener('ended', stop))
+	// The takes are ten minutes of someone's playing: not to be cleaned away with old pages
+	void navigator.storage?.persist?.().catch(() => {})
 	state = 'mute'
 	session = {
 		restart: recorder.restart,
@@ -132,7 +149,6 @@ async function start() {
 			void screenOn?.then((lock) => lock?.release())
 		},
 	}
-	show()
 }
 
 function stop() {
@@ -200,6 +216,8 @@ buttons.skip.addEventListener('click', () => {
 	if (!next()) stop()
 	show()
 })
+// A phone locked, or another app on top: the sound has a hole in it, so the take starts over
+document.addEventListener('visibilitychange', () => session?.restart())
 buttons.save.addEventListener('click', () => void save())
 buttons.clear.addEventListener('click', async () => {
 	if (buttons.clear.textContent !== texts.clearSure) {
