@@ -3,7 +3,7 @@
  *
  * Audio capture is delegated to useAudioCapture, the analysis to the engine; this composable
  * feeds one to the other, mirrors the engine's state into read-only refs for the UI, aims the
- * capture at the string being tuned, and stops on its own once every string is in tune.
+ * capture at the string being read, and stops on its own once every string is in tune.
  */
 import { readonly, ref, watch, type Ref } from 'vue'
 import type { TuningPreset } from '../data/tunings'
@@ -15,9 +15,13 @@ export type { TunerHint }
 
 /** How long (ms) to show the all-tuned banner before auto-stopping */
 const ALL_TUNED_RESET_MS = 2000
+/** The level shown runs from this quiet to this loud (dBFS) */
+const LEVEL_MIN_DB = -60
+const LEVEL_MAX_DB = -10
 
 export function useTuner(activeTuning: Ref<TuningPreset>) {
-	const { isCapturing, captureError, startCapture, stopCapture, setTarget } = useAudioCapture()
+	const { isCapturing, captureError, startCapture, stopCapture, setTarget, setRange } =
+		useAudioCapture()
 
 	const log = createSessionLog()
 	let allTunedResetTimer: ReturnType<typeof setTimeout> | null = null
@@ -34,7 +38,8 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 
 	// --- Reactive state for the UI, copied from the engine after each change ---
 	const frequency = ref<number | null>(null)
-	const lockedStringIndex = ref<number>(0)
+	const stringIndex = ref<number | null>(null)
+	const lockedIndex = ref<number | null>(null)
 	const cents = ref<number | null>(null)
 	const hint = ref<TunerHint>(null)
 	const stabilityProgress = ref<number>(0)
@@ -42,6 +47,8 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	const allTuned = ref(false)
 	const needleCents = ref<number | null>(null)
 	const signalClarity = ref(0)
+	/** 0–1: how loud the sound is */
+	const level = ref(0)
 
 	/** The frequency the capture is listening around */
 	let aimedAt = 0
@@ -54,19 +61,21 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		stabilityProgress.value = d.stabilityProgress
 		needleCents.value = d.needleCents
 		signalClarity.value = d.signalClarity
-		lockedStringIndex.value = engine.lockedStringIndex
+		stringIndex.value = engine.stringIndex
+		lockedIndex.value = engine.lockedIndex
 		tunedStrings.value = engine.tunedStrings as Set<number>
 		allTuned.value = engine.allTuned
-		// Aim the capture at the string being tuned as soon as it changes, frame-exact
+		// Aim the capture at the string being read as soon as it changes, frame-exact
 		if (engine.targetFrequency !== aimedAt) {
 			aimedAt = engine.targetFrequency
 			setTarget(aimedAt)
 		}
 	}
 
-	// Another tuning: its first string, its instrument's settings; listening carries on
+	// Another tuning, its instrument's settings, from the start; listening carries on
 	watch(activeTuning, (next) => {
 		engine.setTuning(next)
+		setRange(engine.range)
 		resetState()
 	})
 
@@ -80,21 +89,21 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	function resetState() {
 		engine.reset()
 		clearAllTunedTimer()
+		level.value = 0
 		sync()
 	}
 
 	function processTick(frame: AudioFrame) {
 		engine.process(frame, performance.now())
+		const db = 20 * Math.log10(Math.max(frame.rms, 1e-9))
+		level.value = Math.min(1, Math.max(0, (db - LEVEL_MIN_DB) / (LEVEL_MAX_DB - LEVEL_MIN_DB)))
 		sync()
 	}
 
-	/**
-	 * Jump to a string and reset its tuning state.
-	 * If the string was already marked tuned, un-mark it so it gets re-checked.
-	 */
-	function selectString(index: number) {
+	/** Read only this string, or any again if it was locked. Once all are in tune: keep listening. */
+	function toggleLock(index: number) {
 		clearAllTunedTimer()
-		engine.selectString(index)
+		engine.toggleLock(index)
 		sync()
 	}
 
@@ -109,7 +118,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 			`cfg: stableMs=${cfg.stableMs} clarityThreshold=${cfg.clarityThreshold} sustainClarity=${cfg.sustainClarity}`,
 		)
 		resetState()
-		await startCapture(processTick, { targetHz: engine.targetFrequency })
+		await startCapture(processTick, { targetHz: engine.targetFrequency, range: engine.range })
 	}
 
 	function stop() {
@@ -129,7 +138,8 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	return {
 		isListening: isCapturing,
 		frequency: readonly(frequency),
-		lockedStringIndex: readonly(lockedStringIndex),
+		stringIndex: readonly(stringIndex),
+		lockedIndex: readonly(lockedIndex),
 		cents: readonly(cents),
 		needleCents: readonly(needleCents),
 		hint: readonly(hint),
@@ -138,8 +148,9 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		allTuned: readonly(allTuned),
 		error: captureError,
 		signalClarity: readonly(signalClarity),
+		level: readonly(level),
 		start,
 		stop,
-		selectString,
+		toggleLock,
 	}
 }

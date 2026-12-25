@@ -1,19 +1,21 @@
 /**
  * The tuning engine, fed frame by frame. useAudioCapture is replaced by a stand-in that hands
- * useTuner's tick callback to the test, so each frame (pitch, clarity, share, spread, rms) is
+ * useTuner's tick callback to the test, so each frame (pitch, clarity, share, spread, onset) is
  * chosen here and time only moves when the test moves it (fake timers, performance.now
  * included).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import type { PitchRange } from '../tuner/pluck'
 import type { AudioFrame } from './useAudioCapture'
 import { useTuner } from './useTuner'
 
 const capture = vi.hoisted(() => ({
 	onTick: null as ((frame: AudioFrame) => void) | null,
-	options: undefined as { targetHz?: number } | undefined,
+	options: undefined as { targetHz?: number; range?: PitchRange } | undefined,
 	targets: [] as number[],
+	ranges: [] as PitchRange[],
 	starts: 0,
 	stops: 0,
 }))
@@ -26,7 +28,10 @@ vi.mock('./useAudioCapture', async () => {
 			return {
 				isCapturing: readonly(isCapturing),
 				captureError: readonly(ref<string | null>(null)),
-				async startCapture(onTick: (frame: AudioFrame) => void, options?: { targetHz?: number }) {
+				async startCapture(
+					onTick: (frame: AudioFrame) => void,
+					options?: { targetHz?: number; range?: PitchRange },
+				) {
 					capture.onTick = onTick
 					capture.options = options
 					capture.starts++
@@ -39,6 +44,9 @@ vi.mock('./useAudioCapture', async () => {
 				},
 				setTarget(hz: number) {
 					capture.targets.push(hz)
+				},
+				setRange(range: PitchRange) {
+					capture.ranges.push(range)
 				},
 			}
 		},
@@ -64,6 +72,7 @@ const note = (
 	fundamentalShare: share,
 	harmonicSpread: spread,
 	rms: 0.1,
+	onset: null,
 })
 /** What the capture sends in silence */
 const SILENCE: AudioFrame = {
@@ -72,6 +81,7 @@ const SILENCE: AudioFrame = {
 	fundamentalShare: 0,
 	harmonicSpread: Infinity,
 	rms: 0.0005,
+	onset: null,
 }
 
 /** Feed the same frame every 16 ms for `ms`, letting Vue's watchers run between ticks. */
@@ -83,17 +93,31 @@ async function feed(frame: AudioFrame, ms: number) {
 	}
 }
 
-async function setup(tuning: TuningPreset = GUITAR) {
+/** A note starts at `hz`: what the capture sends when it hears a string plucked */
+function pluck(hz: number) {
+	capture.onTick?.({ ...SILENCE, onset: hz })
+}
+
+/** A tuner listening, its first string just plucked (or nothing yet, with `quiet`) */
+async function setup(tuning: TuningPreset = GUITAR, { quiet = false } = {}) {
 	const active = ref(tuning)
 	const tuner = useTuner(active)
 	await tuner.start()
+	if (!quiet) pluck(tuning.tuning[0].frequency)
 	return { active, tuner }
 }
 
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
 	vi.spyOn(console, 'log').mockImplementation(() => {})
-	Object.assign(capture, { onTick: null, options: undefined, targets: [], starts: 0, stops: 0 })
+	Object.assign(capture, {
+		onTick: null,
+		options: undefined,
+		targets: [],
+		ranges: [],
+		starts: 0,
+		stops: 0,
+	})
 })
 
 afterEach(() => {
@@ -102,18 +126,28 @@ afterEach(() => {
 })
 
 describe('start', () => {
-	it('starts on the first (lowest) string, nothing tuned yet', async () => {
-		const { tuner } = await setup()
+	it('waits for any string: none being read, none locked, none tuned', async () => {
+		const { tuner } = await setup(GUITAR, { quiet: true })
 		expect(tuner.isListening.value).toBe(true)
-		expect(tuner.lockedStringIndex.value).toBe(0)
+		expect(tuner.stringIndex.value).toBeNull()
+		expect(tuner.lockedIndex.value).toBeNull()
 		expect(tuner.tunedStrings.value.size).toBe(0)
 	})
 
-	it('aims the analysis at that string', async () => {
-		await setup(GUITAR)
-		expect(capture.options?.targetHz).toBeCloseTo(E2, 6)
-		await setup(BASS)
-		expect(capture.options?.targetHz).toBeCloseTo(BASS.tuning[0].frequency, 6)
+	it('listens for notes from a fourth below the lowest string to a fourth above the highest', async () => {
+		await setup(GUITAR, { quiet: true })
+		expect(capture.options?.range?.lowHz).toBeCloseTo(E2 * 2 ** (-500 / 1200), 6)
+		expect(capture.options?.range?.highHz).toBeCloseTo(
+			GUITAR.tuning[5].frequency * 2 ** (500 / 1200),
+			6,
+		)
+	})
+
+	it('reads nothing before a note starts, whatever is ringing', async () => {
+		const { tuner } = await setup(GUITAR, { quiet: true })
+		await feed(note(E2), 1500)
+		expect(tuner.hint.value).toBeNull()
+		expect(tuner.tunedStrings.value.size).toBe(0)
 	})
 })
 
@@ -127,7 +161,28 @@ describe('a string held in tune', () => {
 
 		await feed(note(E2), 200)
 		expect(tuner.tunedStrings.value.has(0)).toBe(true)
-		expect(tuner.lockedStringIndex.value).toBe(1)
+		expect(tuner.stringIndex.value).toBe(0)
+	})
+
+	it('needs three readings before it says anything', async () => {
+		const { tuner } = await setup()
+		await feed(note(E2, 8), 32)
+		expect(tuner.hint.value).toBeNull()
+		await feed(note(E2, 8), 16)
+		expect(tuner.hint.value).toBe('too-high')
+	})
+
+	it('plucked again: the last reading stays until the new one, the ring empties at once', async () => {
+		const { tuner } = await setup()
+		await feed(note(E2, 2), 600)
+		expect(tuner.stabilityProgress.value).toBeGreaterThan(0.4)
+		pluck(E2)
+		expect(tuner.stabilityProgress.value).toBe(0)
+		expect(tuner.cents.value).toBe(2)
+		await feed(SILENCE, 300)
+		expect(tuner.cents.value).toBe(2)
+		await feed(note(E2, -6), 64)
+		expect(tuner.cents.value).toBe(-6)
 	})
 
 	it('counts within ±3 cents as in tune', async () => {
@@ -186,20 +241,23 @@ describe('a string out of tune', () => {
 		expect(tuner.tunedStrings.value.size).toBe(0)
 	})
 
-	it('far off, up to a fifth: the direction to turn, no stability progress', async () => {
-		const { tuner } = await setup()
+	it('locked and far off, up to a fifth: the direction to turn, no stability progress', async () => {
+		const { tuner } = await setup(GUITAR, { quiet: true })
+		tuner.toggleLock(0)
 		await feed(note(E2, -400), 500)
 		expect(tuner.hint.value).toBe('too-low')
 		expect(tuner.cents.value).toBe(-400)
 		expect(tuner.stabilityProgress.value).toBe(0)
 
-		const fresh = await setup()
+		const fresh = await setup(GUITAR, { quiet: true })
+		fresh.tuner.toggleLock(0)
 		await feed(note(E2, 650), 500)
 		expect(fresh.tuner.hint.value).toBe('too-high')
 	})
 
 	it('beyond a fifth below is another note: nothing is shown', async () => {
-		const { tuner } = await setup()
+		const { tuner } = await setup(GUITAR, { quiet: true })
+		tuner.toggleLock(0)
 		await feed(note(E2, -900), 500)
 		expect(tuner.hint.value).toBeNull()
 		expect(tuner.frequency.value).toBeNull()
@@ -343,29 +401,41 @@ describe('silence', () => {
 })
 
 describe('other strings', () => {
-	it('ignores a tuned string still ringing', async () => {
+	it('a note on another string moves the reading there, with nothing shown until it is read', async () => {
 		const { tuner } = await setup()
-		await feed(note(E2), 1200)
-		expect(tuner.lockedStringIndex.value).toBe(1)
-
-		await feed(note(E2), 1000) // E2 rings on while the tuner waits for A2
+		await feed(note(E2, 10), 500)
+		pluck(A2)
+		expect(tuner.stringIndex.value).toBe(1)
 		expect(tuner.hint.value).toBeNull()
-		expect(tuner.frequency.value).toBeNull()
+		expect(tuner.needleCents.value).toBeNull()
+
+		await feed(note(A2), 1200)
+		expect([...tuner.tunedStrings.value]).toEqual([1])
 	})
 
-	it("shows an untuned string's note as it is, without confirming it", async () => {
+	it('ignores a pitch that jumps to another string without a new note: that one was ringing', async () => {
 		const { tuner } = await setup()
-		await feed(note(A2), 1500) // A2 while waiting for E2: the player is on the wrong string
-		expect(tuner.hint.value).toBe('too-high')
+		pluck(A2)
+		await feed(note(A2, 10), 500)
+		await feed(note(E2), 1500)
+		expect(tuner.stringIndex.value).toBe(1)
+		expect(tuner.hint.value).toBeNull()
 		expect(tuner.tunedStrings.value.size).toBe(0)
-		expect(tuner.lockedStringIndex.value).toBe(0)
 	})
 })
+
+/** Pluck every guitar string in tune, each until it is confirmed */
+async function tuneAll() {
+	for (const s of GUITAR.tuning) {
+		pluck(s.frequency)
+		await feed(note(s.frequency), 1200)
+	}
+}
 
 describe('moving through the strings', () => {
 	it('after the last string: "all in tune", then stops by itself 2 s later', async () => {
 		const { tuner } = await setup()
-		for (const s of GUITAR.tuning) await feed(note(s.frequency), 1200)
+		await tuneAll()
 		expect(tuner.allTuned.value).toBe(true)
 		expect(tuner.tunedStrings.value.size).toBe(6)
 
@@ -375,45 +445,49 @@ describe('moving through the strings', () => {
 		expect(tuner.allTuned.value).toBe(false)
 	})
 
-	it('choosing a tuned string un-marks it so it is checked again', async () => {
+	it('a tuned string keeps its mark until it has been out of tune for as long as it takes to tick', async () => {
 		const { tuner } = await setup()
 		await feed(note(E2), 1200)
+		await feed(note(E2, 12), 900)
+		expect(tuner.hint.value).toBe('too-high')
 		expect(tuner.tunedStrings.value.has(0)).toBe(true)
-
-		tuner.selectString(0)
+		await feed(note(E2, 12), 200)
 		expect(tuner.tunedStrings.value.has(0)).toBe(false)
-		expect(tuner.lockedStringIndex.value).toBe(0)
-		expect(tuner.stabilityProgress.value).toBe(0)
 	})
 
-	it('choosing a string once all are in tune keeps listening for it', async () => {
+	it('locking a string once all are in tune keeps listening for it', async () => {
 		const { tuner } = await setup()
-		for (const s of GUITAR.tuning) await feed(note(s.frequency), 1200)
-		tuner.selectString(2)
+		await tuneAll()
+		tuner.toggleLock(2)
 		expect(tuner.allTuned.value).toBe(false)
 
 		await vi.advanceTimersByTimeAsync(2500)
 		expect(tuner.isListening.value).toBe(true)
-		expect(tuner.lockedStringIndex.value).toBe(2)
+		expect(tuner.stringIndex.value).toBe(2)
 	})
 
-	it('aims the analysis at each string in turn', async () => {
+	it('aims the analysis at each string as it is plucked', async () => {
 		await setup()
-		for (const s of GUITAR.tuning) await feed(note(s.frequency), 1200)
-		expect(capture.targets.slice(-6)).toEqual(GUITAR.tuning.map((s) => s.frequency))
+		const order = [3, 5, 1]
+		for (const i of order) pluck(GUITAR.tuning[i].frequency)
+		expect(capture.targets.slice(-3)).toEqual(order.map((i) => GUITAR.tuning[i].frequency))
 	})
 })
 
 describe('changing tuning', () => {
-	it('while listening: carries on, from the first string of the new tuning', async () => {
+	it('while listening: carries on, waiting for any string of the new tuning', async () => {
 		const { active, tuner } = await setup(GUITAR)
 		await feed(note(E2), 1200)
 		active.value = BASS
 		await nextTick()
 		expect(capture.stops).toBe(0)
 		expect(tuner.isListening.value).toBe(true)
-		expect(tuner.lockedStringIndex.value).toBe(0)
+		expect(tuner.stringIndex.value).toBeNull()
 		expect(tuner.tunedStrings.value.size).toBe(0)
+		expect(capture.ranges.at(-1)?.lowHz).toBeCloseTo(
+			BASS.tuning[0].frequency * 2 ** (-500 / 1200),
+			6,
+		)
 		expect(capture.targets.at(-1)).toBeCloseTo(BASS.tuning[0].frequency, 6)
 	})
 
@@ -423,18 +497,17 @@ describe('changing tuning', () => {
 		active.value = calibrateTuning(GUITAR, 445)
 		await nextTick()
 		expect(tuner.isListening.value).toBe(true)
-		expect(tuner.lockedStringIndex.value).toBe(0)
 		expect(tuner.tunedStrings.value.size).toBe(0)
 		const E2at445 = (E2 * 445) / 440
 		expect(capture.targets.at(-1)).toBeCloseTo(E2at445, 6)
 
+		pluck(E2)
 		await feed(note(E2), 1000) // still tuned for A4 = 440 Hz
 		expect(tuner.hint.value).toBe('too-low')
 		expect(tuner.needleCents.value).toBeCloseTo(1200 * Math.log2(440 / 445), 1) // −19.6¢
 
 		await feed(note(E2at445), 1500)
 		expect(tuner.tunedStrings.value.has(0)).toBe(true)
-		expect(capture.targets.at(-1)).toBeCloseTo((A2 * 445) / 440, 6)
 	})
 
 	it('with the new instrument settings (bass: 1.2 s in tune)', async () => {
@@ -442,19 +515,20 @@ describe('changing tuning', () => {
 		active.value = BASS
 		await nextTick()
 		const E1 = BASS.tuning[0].frequency
+		pluck(E1)
 		await feed(note(E1), 1100)
 		expect(tuner.tunedStrings.value.size).toBe(0)
 		await feed(note(E1), 200)
 		expect(tuner.tunedStrings.value.has(0)).toBe(true)
 	})
 
-	it('while stopped: shows the first string of the new tuning', async () => {
+	it('while stopped: back to no string at all', async () => {
 		const { active, tuner } = await setup(preset('bass_std5'))
 		await feed(note(preset('bass_std5').tuning[0].frequency), 1300)
 		tuner.stop()
 		active.value = GUITAR
 		await nextTick()
-		expect(tuner.lockedStringIndex.value).toBe(0)
+		expect(tuner.stringIndex.value).toBeNull()
 		expect(tuner.tunedStrings.value.size).toBe(0)
 	})
 })

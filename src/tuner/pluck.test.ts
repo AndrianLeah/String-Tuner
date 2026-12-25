@@ -26,6 +26,7 @@ interface Onset {
 	/** ms since the last pluck */
 	after: number
 	hz: number
+	alone: boolean
 }
 
 /** A player and a finder in the same room */
@@ -41,8 +42,8 @@ function room(range: PitchRange = GUITAR, options: InstrumentOptions = {}) {
 		for (let t = 0; t < ms; t += 16) {
 			vi.advanceTimersByTime(16)
 			instrument.fill(samples)
-			const { onset, starting } = finder.hear(samples, performance.now())
-			if (onset !== null) onsets.push({ after: performance.now() - plucked, hz: onset })
+			const { onset, starting, alone } = finder.hear(samples, performance.now())
+			if (onset !== null) onsets.push({ after: performance.now() - plucked, hz: onset, alone })
 			if (starting) startingMs += 16
 		}
 		return { onsets, startingMs }
@@ -121,6 +122,18 @@ describe('a note plucked while another string rings', () => {
 		pluck(A2)
 		expectOnly(listen(1200).onsets, A2)
 	})
+})
+
+it('says whether the note is alone, or over other strings', () => {
+	const { listen, pluck } = room()
+	pluck(E2)
+	expect(listen(200).onsets[0].alone).toBe(true)
+	listen(1000)
+	pluck(D3)
+	expect(listen(200).onsets[0].alone).toBe(false)
+	listen(12_000) // both have died away
+	pluck(D3)
+	expect(listen(200).onsets[0].alone).toBe(true)
 })
 
 describe('what is not a new note', () => {

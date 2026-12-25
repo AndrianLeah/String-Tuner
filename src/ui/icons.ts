@@ -23,6 +23,7 @@ export const ICONS = {
 		],
 		stroke: 1.7,
 	},
+	lock: { paths: ['M6.5 11h11v8.5h-11z', 'M8.75 11V8a3.25 3.25 0 0 1 6.5 0v3'], stroke: 2.2 },
 	minus: { paths: ['M6 12h12'], stroke: 2 },
 	moon: {
 		paths: [

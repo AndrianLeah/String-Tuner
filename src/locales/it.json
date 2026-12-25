@@ -3,6 +3,8 @@
 		"strSuffix": "corde",
 		"allTuned": "Tutte le corde sono accordate!",
 		"string": "Corda {n}",
+		"pluck": "Pizzica una corda",
+		"anyString": "Una qualsiasi, in qualsiasi ordine",
 		"hintTooHigh": "Abbassa",
 		"hintTooLow": "Alza",
 		"hintInRange": "Tieni fermo…",

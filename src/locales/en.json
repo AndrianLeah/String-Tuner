@@ -3,6 +3,8 @@
 		"strSuffix": "str",
 		"allTuned": "All strings in tune!",
 		"string": "String {n}",
+		"pluck": "Pluck a string",
+		"anyString": "Any string, in any order",
 		"hintTooHigh": "Tune down",
 		"hintTooLow": "Tune up",
 		"hintInRange": "Hold steady…",

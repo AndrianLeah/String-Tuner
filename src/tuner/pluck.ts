@@ -27,6 +27,8 @@ export interface Pluck {
 	onset: number | null
 	/** A new sound is there but not yet understood: nothing should be read */
 	starting: boolean
+	/** Nothing else was sounding: what is heard is only this note, from its first moment */
+	alone: boolean
 }
 
 export interface PluckFinder {
@@ -62,12 +64,14 @@ const LOUD_SHARE = 0.25
 const SOFT_SHARE = 0.06
 const SOFT_OWN_SHARE = 0.5
 const OWN_HARMONICS = 4
+/** A note this much of all the sound is alone: whatever rings under it is 20 dB down or more */
+const ALONE_SHARE = 0.99
 /** Two ticks agree on the pitch within this (cents) */
 const AGREE_CENTS = 60
 /** While one sound goes on, a pitch this far (cents) from the one told corrects it */
 const CORRECTION_CENTS = 250
 
-const NOTHING: Pluck = { onset: null, starting: false }
+const NOTHING: Pluck = { onset: null, starting: false, alone: false }
 
 function nextPowerOfTwo(n: number): number {
 	let p = 2
@@ -251,9 +255,9 @@ export function createPluckFinder({ lowHz, highHz }: PitchRange, sampleRate: num
 		const isNews = told === 0 || Math.abs(centsOff(pitch.hz, told)) >= CORRECTION_CENTS
 		if (agrees && isNews) {
 			told = pitch.hz
-			return { onset: told, starting: true }
+			return { onset: told, starting: true, alone: share >= ALONE_SHARE }
 		}
-		return { onset: null, starting: told === 0 }
+		return { onset: null, starting: told === 0, alone: false }
 	}
 
 	function reset() {

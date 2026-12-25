@@ -7,11 +7,14 @@ interface Props {
 	tuning: TuningPreset
 	isListening: boolean
 	tunedStrings: ReadonlySet<number>
-	lockedStringIndex: number
+	/** The string being read; null before the first pluck */
+	stringIndex: number | null
+	/** The string the player locked, if any */
+	lockedIndex: number | null
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ select: [index: number] }>()
+const emit = defineEmits<{ lock: [index: number] }>()
 
 // Display thinnest-first (High E at left) — reversed vs. tuning array (Low E = index 0)
 const displayStrings = computed(() => [...props.tuning.tuning].reverse())
@@ -21,14 +24,16 @@ function arrayIdx(di: number): number {
 	return props.tuning.tuning.length - 1 - di
 }
 
-// The string being tuned. Once every string is in tune the last one stays locked: show it as tuned
-function isLocked(di: number): boolean {
-	const index = arrayIdx(di)
-	return props.isListening && props.lockedStringIndex === index && !props.tunedStrings.has(index)
+const isTuned = (di: number) => props.tunedStrings.has(arrayIdx(di))
+const isLocked = (di: number) => props.isListening && props.lockedIndex === arrayIdx(di)
+
+// The string being read, while it is still to tune: a tuned one shows its check instead
+function isCurrent(di: number): boolean {
+	return props.isListening && props.stringIndex === arrayIdx(di) && !isTuned(di)
 }
 
-// The locked outline is one cursor that slides from string to string
-const cursorIndex = computed(() => displayStrings.value.findIndex((_, di) => isLocked(di)))
+// The outline is one cursor that slides from string to string
+const cursorIndex = computed(() => displayStrings.value.findIndex((_, di) => isCurrent(di)))
 </script>
 
 <template>
@@ -53,19 +58,20 @@ const cursorIndex = computed(() => displayStrings.value.findIndex((_, di) => isL
 			:key="di"
 			type="button"
 			class="string-chip ui-pressable"
-			:class="{ tuned: tunedStrings.has(arrayIdx(di)), locked: isLocked(di) }"
+			:class="{ tuned: isTuned(di), current: isCurrent(di) }"
 			:aria-pressed="isLocked(di)"
 			:disabled="!isListening"
-			@click="emit('select', arrayIdx(di))"
+			@click="emit('lock', arrayIdx(di))"
 		>
 			<!-- String numbers count from the thinnest (1), which is shown first -->
 			<span class="chip-num">{{ di + 1 }}</span>
 			<span class="chip-note">{{ formatNote(str.note, tuning.preferFlats) }}</span>
 			<span class="chip-octave">{{ str.octave }}</span>
-			<!-- Tuned is said with a check too, not by colour alone -->
+			<!-- Tuned is said with a check too, not by colour alone; locked, with a lock in its place -->
 			<Transition name="ui-pop">
+				<UiIcon v-if="isLocked(di)" class="chip-check chip-lock" name="lock" :size="14" />
 				<UiIcon
-					v-if="tunedStrings.has(arrayIdx(di))"
+					v-else-if="isTuned(di)"
 					class="chip-check"
 					name="check"
 					:size="14"
@@ -106,7 +112,7 @@ const cursorIndex = computed(() => displayStrings.value.findIndex((_, di) => isL
 	transition: color var(--duration-base) var(--ease-out);
 }
 
-/* The string being tuned: accent tint and outline, sliding from chip to chip. The chips share
+/* The string being read: accent tint and outline, sliding from chip to chip. The chips share
    the width equally, so its place follows from the index alone */
 .chip-cursor {
 	position: absolute;
@@ -144,8 +150,8 @@ const cursorIndex = computed(() => displayStrings.value.findIndex((_, di) => isL
 	right: 3px;
 }
 
-.string-chip.locked .chip-num,
-.string-chip.locked .chip-octave {
+.string-chip.current .chip-num,
+.string-chip.current .chip-octave {
 	color: var(--accent);
 }
 

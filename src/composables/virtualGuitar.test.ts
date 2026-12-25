@@ -29,8 +29,8 @@ interface Player {
 }
 
 /**
- * A player who plucks the string the tuner is waiting for and plucks it again every 2.5 s until
- * the tuner moves on, then waits 0.4 s and plucks the next one. Earlier strings keep ringing.
+ * A player who takes the strings from the thickest: plucks one again every 2.5 s until the tuner
+ * confirms it, then waits 0.4 s and plucks the next. Earlier strings keep ringing.
  */
 async function play(tuning: TuningPreset, player: Player = {}) {
 	const instrument = new VirtualInstrument(player.instrument)
@@ -46,7 +46,7 @@ async function play(tuning: TuningPreset, player: Player = {}) {
 	const started = performance.now()
 
 	while (!tuner.allTuned.value && plucks < (player.maxPlucks ?? 24)) {
-		const index = tuner.lockedStringIndex.value
+		const index = tuning.tuning.findIndex((_, i) => !tuner.tunedStrings.value.has(i))
 		const n = (plucksPerString.get(index) ?? 0) + 1
 		plucksPerString.set(index, n)
 		const cents = player.cents?.(index, n) ?? 0
@@ -56,11 +56,11 @@ async function play(tuning: TuningPreset, player: Player = {}) {
 		let needle: number | null = null
 		for (let t = 0; t < 2500; t += 20) {
 			await vi.advanceTimersByTimeAsync(20)
-			if (tuner.hint.value) {
+			if (tuner.hint.value && tuner.stringIndex.value === index) {
 				if (!hints.has(index)) hints.set(index, new Set())
 				hints.get(index)?.add(tuner.hint.value)
 			}
-			if (tuner.lockedStringIndex.value !== index || tuner.allTuned.value) {
+			if (tuner.tunedStrings.value.has(index)) {
 				if (needle !== null) confirmedAt.set(index, needle)
 				await vi.advanceTimersByTimeAsync(400)
 				break
@@ -92,7 +92,6 @@ async function listen(
 	installFakeAudio(instrument)
 	const tuner = useTuner(ref(tuning))
 	await tuner.start()
-	tuner.selectString(index)
 	instrument.pluck(tuning.tuning[index].frequency * 2 ** (cents / 1200), sound)
 	const needle: (number | null)[] = []
 	for (let t = 0; t < ms; t += 20) {
@@ -281,7 +280,7 @@ describe('rooms, instruments and sound cards', () => {
 })
 
 describe('other strings ringing', () => {
-	it('B and high E ringing make up no low E: choosing it, nothing is read until it is plucked', async () => {
+	it('B and high E ringing make up no low E: locking it, nothing is read until it is plucked', async () => {
 		const guitar = preset('std6')
 		const instrument = new VirtualInstrument()
 		installFakeAudio(instrument)
@@ -289,7 +288,7 @@ describe('other strings ringing', () => {
 		await tuner.start()
 		instrument.pluck(guitar.tuning[4].frequency)
 		instrument.pluck(guitar.tuning[5].frequency)
-		tuner.selectString(0)
+		tuner.toggleLock(0)
 		const hints = new Set<string | null>()
 		for (let t = 0; t < 3000; t += 20) {
 			await vi.advanceTimersByTimeAsync(20)

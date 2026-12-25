@@ -18,7 +18,8 @@ const { activeTuning } = useConfig()
 const {
 	isListening,
 	frequency,
-	lockedStringIndex,
+	stringIndex,
+	lockedIndex,
 	needleCents,
 	hint,
 	signalClarity,
@@ -28,7 +29,7 @@ const {
 	error,
 	start,
 	stop,
-	selectString,
+	toggleLock,
 } = useTuner(activeTuning)
 
 const selectorOpen = ref(false)
@@ -53,13 +54,16 @@ const needlePercent = computed(() => {
 	return Math.min(100, Math.max(0, ((needleCents.value + 50) / 100) * 100))
 })
 
-const lockedStr = computed(() => activeTuning.value.tuning[lockedStringIndex.value])
+// The string being read; none before the first pluck
+const currentString = computed(() =>
+	stringIndex.value === null ? undefined : activeTuning.value.tuning[stringIndex.value],
+)
 
 const noteDisplay = computed(() =>
-	lockedStr.value ? formatNote(lockedStr.value.note, activeTuning.value.preferFlats) : '—',
+	currentString.value ? formatNote(currentString.value.note, activeTuning.value.preferFlats) : '—',
 )
-const octaveDisplay = computed(() => String(lockedStr.value?.octave ?? ''))
-const guitarStringNum = computed(() => activeTuning.value.tuning.length - lockedStringIndex.value)
+const octaveDisplay = computed(() => String(currentString.value?.octave ?? ''))
+const guitarStringNum = computed(() => activeTuning.value.tuning.length - (stringIndex.value ?? 0))
 
 const statusClass = computed(() => {
 	if (!isListening.value || hint.value === null) return 'idle'
@@ -92,8 +96,9 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 				:tuning="activeTuning"
 				:is-listening="isListening"
 				:tuned-strings="tunedStrings"
-				:locked-string-index="lockedStringIndex"
-				@select="selectString"
+				:string-index="stringIndex"
+				:locked-index="lockedIndex"
+				@lock="toggleLock"
 			/>
 
 			<!-- Note, stability ring, string and frequency, direction -->
@@ -110,7 +115,10 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 				<Transition name="ui-swap" mode="out-in">
 					<p v-if="allTuned" class="all-tuned" role="status">{{ t('tuner.allTuned') }}</p>
 					<div v-else class="readout">
-						<p class="info-row">
+						<p v-if="!currentString" class="info-row">
+							<span class="string-label">{{ isListening ? t('tuner.anyString') : '\u00a0' }}</span>
+						</p>
+						<p v-else class="info-row">
 							<span class="string-label">{{ t('tuner.string', { n: guitarStringNum }) }}</span>
 							<span class="info-sep" aria-hidden="true" />
 							<span class="frequency">{{
@@ -121,9 +129,9 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 							class="hint"
 							:tone="hintPill?.tone"
 							:icon="hintPill?.icon"
-							:hidden="!hintPill"
+							:hidden="!hintPill && !(isListening && !currentString)"
 						>
-							{{ hintPill ? t(hintPill.text) : '' }}
+							{{ hintPill ? t(hintPill.text) : currentString ? '' : t('tuner.pluck') }}
 						</UiStatusPill>
 					</div>
 				</Transition>

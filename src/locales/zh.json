@@ -3,6 +3,8 @@
 		"strSuffix": "弦",
 		"allTuned": "所有弦已调准！",
 		"string": "第 {n} 弦",
+		"pluck": "拨动一根琴弦",
+		"anyString": "任意一根，顺序不限",
 		"hintTooHigh": "调低",
 		"hintTooLow": "调高",
 		"hintInRange": "保持…",

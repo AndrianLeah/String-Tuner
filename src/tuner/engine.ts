@@ -1,15 +1,18 @@
 /**
- * The tuning engine — a sequential string tuner, with no Vue and no audio APIs.
+ * The tuning engine: which string is being tuned, how far off it is, and when it is in tune.
+ * No Vue and no audio APIs.
  *
  * Flow:
- *  1. Start on string 0. Stay on it until it is confirmed in tune.
- *  2. Once in tune, move on to the next string not yet tuned.
- *  3. The user can pick any string to jump to it (a tuned one is checked again).
+ *  1. A note starts (`onset`, from src/tuner/pluck.ts): the string nearest to it is the one being
+ *     read, until another note starts. Of two strings with the same note, the one still to tune.
+ *  2. A string locked by the user is the only one read, whatever else is plucked.
+ *  3. Once in tune long enough, the string is confirmed. It is still the one being read: plucked
+ *     again, it keeps its mark unless it stays out of tune as long.
  *  4. When every string is confirmed, report it (onAllTuned).
  *
  * It is fed one AudioFrame per tick (~60 fps) with the time of the tick: the pitch the detector
  * found (src/tuner/detector.ts) and how clear it was. Each frame becomes a reading, in cents
- * from the string being tuned, or nothing:
+ * from the string being read, or nothing:
  *  - Clarity: cfg.clarityThreshold to start a reading, cfg.sustainClarity to carry one on
  *    through the quieter tail of the note. Another string ringing as loud lowers the clarity of
  *    the whole sound without spoiling the narrow-band measurement: a less clear frame still
@@ -17,9 +20,10 @@
  *  - Range: up to a fifth either way reads as this string, so a string far off still gets its
  *    "tune up / tune down". A pitch an octave up (±300¢) is its 2nd harmonic, read as the
  *    string. Anything else is another note, and is ignored.
- *  - Other strings: a pitch far from this string but on one already tuned is that string still
- *    ringing, and is ignored. So is a pitch with almost nothing at its fundamental and octave:
- *    strings ringing together whose sum repeats at this string's period (B3 and E4 make an E2).
+ *  - Other strings: a pitch moves as fast as a peg turns. One that jumps with no new note is
+ *    another string, heard once this one has died away, and is ignored. So is a pitch with
+ *    almost nothing at its fundamental and octave: strings ringing together whose sum repeats
+ *    at this string's period (B3 and E4 make an E2).
  * Readings pass a 5-reading median (one wrong frame never shows) and a smoother that follows a
  * peg being turned at once and holds the needle steady otherwise, trusting readings more the
  * better their harmonics agree (noise pulls each its own way). The string is in tune within
@@ -32,6 +36,7 @@ import type { TuningPreset } from '../data/tunings'
 import { READ_RANGE_CENTS } from './detector'
 import { instrumentConfig, type InstrumentConfig } from './instruments'
 import { centsOff, frequencyAt, median } from './pitch'
+import type { PitchRange } from './pluck'
 import type { SessionLog } from './sessionLog'
 
 /**
@@ -44,9 +49,17 @@ export const ACCEPT_CENTS = 3
 const RELEASE_CENTS = 4
 /** A pitch this close to an octave above the string is its 2nd harmonic */
 const OCTAVE_FOLD_CENTS = 300
-/** Readings within this of the string are always its own, whatever else rings */
+/** How far (cents) beyond the lowest and the highest string a note still belongs to them */
+const BEYOND_STRINGS_CENTS = 500
+/** Between two strings this much further apart (cents) or less, the one still to tune wins */
+const SAME_NOTE_CENTS = 1
+/** From one reading to the next, a string moves less than this (cents): a jump is another one */
+const MAX_JUMP_CENTS = 150
+/**
+ * A string locked while others ring has not been plucked yet. Readings within this of it are its
+ * own; further off, a pitch this close to another string (or its octave) is that one ringing
+ */
 const NEAR_TARGET_CENTS = 100
-/** A pitch this close to a tuned string (or its octave) is that string still ringing */
 const RINGING_MATCH_CENTS = 40
 /**
  * Least share of the sound's energy at the pitch and its octave for it to be a string of its
@@ -118,7 +131,7 @@ export interface TickCounters {
 	unclear: number
 	/** Another note, beyond a fifth from the string */
 	offRange: number
-	/** A tuned string still ringing */
+	/** Another string still ringing */
 	ringing: number
 	/** A period with nothing at its fundamental: other strings ringing together */
 	phantom: number
@@ -126,10 +139,14 @@ export interface TickCounters {
 
 export interface TunerEngine {
 	readonly display: Readonly<TunerDisplay>
-	/** 0-based index into the tuning — the string currently being tuned */
-	readonly lockedStringIndex: number
-	/** Frequency (Hz) of the string currently being tuned */
+	/** 0-based index into the tuning: the string being read; null until the first pluck */
+	readonly stringIndex: number | null
+	/** The string the user locked, if any: it is then the one being read */
+	readonly lockedIndex: number | null
+	/** Frequency (Hz) of the string being read; of the first string until there is one */
 	readonly targetFrequency: number
+	/** Where to listen for new notes */
+	readonly range: PitchRange
 	/** Indices of strings confirmed tuned (a new Set on every change) */
 	readonly tunedStrings: ReadonlySet<number>
 	readonly allTuned: boolean
@@ -137,13 +154,22 @@ export interface TunerEngine {
 	readonly counters: Readonly<TickCounters>
 	/** Analyse one frame heard at `now` (ms, performance.now()) */
 	process(frame: AudioFrame, now: number): void
-	/** Jump to a string; if it was confirmed, un-mark it so it gets checked again */
-	selectString(index: number): void
-	/** Use another tuning, with its instrument's settings, from its first string */
+	/** Read only this string; the one already locked: read any string again */
+	toggleLock(index: number): void
+	/** Use another tuning, with its instrument's settings, from the start */
 	setTuning(tuning: TuningPreset): void
-	/** Back to the first string, nothing tuned */
+	/** Back to the start: no string yet, nothing locked, nothing tuned */
 	reset(): void
 	resetCounters(): void
+}
+
+/** From well below the lowest string to well above the highest */
+function rangeOf(tuning: TuningPreset): PitchRange {
+	const strings = tuning.tuning.map((s) => s.frequency)
+	return {
+		lowHz: frequencyAt(-BEYOND_STRINGS_CENTS, Math.min(...strings)),
+		highHz: frequencyAt(BEYOND_STRINGS_CENTS, Math.max(...strings)),
+	}
 }
 
 export function createTunerEngine(
@@ -152,6 +178,7 @@ export function createTunerEngine(
 ): TunerEngine {
 	let tuning = initialTuning
 	let cfg = instrumentConfig(tuning.category)
+	let range = rangeOf(tuning)
 
 	const display: TunerDisplay = {
 		frequency: null,
@@ -161,7 +188,8 @@ export function createTunerEngine(
 		needleCents: null,
 		signalClarity: 0,
 	}
-	let lockedStringIndex = 0
+	let stringIndex: number | null = null
+	let lockedIndex: number | null = null
 	let tunedStrings = new Set<number>()
 	let allTuned = false
 	const counters: TickCounters = {
@@ -186,22 +214,35 @@ export function createTunerEngine(
 	/** Since when the reading has been off, while it is */
 	let offSince: number | null = null
 	let lastReadingTime: number | null = null
+	/**
+	 * Where the string was last heard, in cents: at first where its note started. Null for a
+	 * string locked and not plucked since; Infinity while the note heard is another string's.
+	 */
+	let heardAt: number | null = null
 	// --- Timing ---
 	let lastTick: number | null = null
 	let lastDisplayTime = -Infinity
 	let lastLogTime = -Infinity
 
 	function target(): number {
-		return tuning.tuning[lockedStringIndex].frequency
+		return tuning.tuning[stringIndex ?? 0].frequency
 	}
 
-	function resetStringProgress() {
+	/** Start the reading over; what is on the screen stays until the next one */
+	function startReading() {
 		recent = []
 		smoothed = null
 		inTune = false
 		inTuneMs = 0
 		offSince = null
+	}
+
+	/** Read string `index` from here on, with nothing on the screen yet */
+	function readString(index: number | null) {
+		stringIndex = index
+		startReading()
 		lastReadingTime = null
+		heardAt = null
 		lastDisplayTime = -Infinity
 		display.frequency = null
 		display.cents = null
@@ -212,54 +253,71 @@ export function createTunerEngine(
 	}
 
 	function reset() {
-		lockedStringIndex = 0
+		lockedIndex = null
 		tunedStrings = new Set()
 		allTuned = false
-		resetStringProgress()
+		readString(null)
 	}
 
-	function advanceToNextUntuned(fromIndex: number) {
-		const count = tuning.tuning.length
-		for (let offset = 1; offset <= count; offset++) {
-			const next = (fromIndex + offset) % count
-			if (!tunedStrings.has(next)) {
-				lockedStringIndex = next
-				resetStringProgress()
+	function toggleLock(index: number) {
+		allTuned = false
+		if (lockedIndex === index) {
+			lockedIndex = null
+			return
+		}
+		lockedIndex = index
+		if (stringIndex !== index) readString(index)
+	}
+
+	/** The string a note at `pitch` belongs to */
+	function nearestString(pitch: number): number {
+		let nearest = 0
+		let least = Infinity
+		tuning.tuning.forEach((string, index) => {
+			const distance =
+				Math.abs(centsOff(pitch, string.frequency)) +
+				(tunedStrings.has(index) ? SAME_NOTE_CENTS : 0)
+			if (distance < least) {
+				least = distance
+				nearest = index
+			}
+		})
+		return nearest
+	}
+
+	/** A note has just started at `pitch` */
+	function noteStarted(pitch: number, now: number) {
+		if (lockedIndex !== null) {
+			const cents = centsOff(pitch, target())
+			if (Math.abs(cents) > READ_RANGE_CENTS) {
+				// Not the locked string: it carries on if it is sounding, or is still to be plucked
+				if (heardAt === null) heardAt = Infinity
 				return
 			}
+			startReading()
+			heardAt = cents
+		} else {
+			const index = nearestString(pitch)
+			if (index === stringIndex) startReading()
+			else readString(index)
+			heardAt = centsOff(pitch, target())
 		}
-		// Every string is in tune: the display keeps the last reading, full ring and all
-		allTuned = true
-		onAllTuned()
+		// Plucked again, the last reading stays on the screen until the new one: it holds from now
+		if (lastReadingTime !== null) lastReadingTime = now
+		display.stabilityProgress = 0
 	}
 
-	function selectString(index: number) {
-		if (tunedStrings.has(index)) {
-			const next = new Set(tunedStrings)
-			next.delete(index)
-			tunedStrings = next
-		}
-		allTuned = false
-		lockedStringIndex = index
-		resetStringProgress()
+	/** Is a pitch far from the locked string another string, or its octave, ringing on? */
+	function isAnotherRinging(pitch: number): boolean {
+		return tuning.tuning.some(
+			({ frequency }, index) =>
+				index !== stringIndex &&
+				(Math.abs(centsOff(pitch, frequency)) <= RINGING_MATCH_CENTS ||
+					Math.abs(centsOff(pitch, 2 * frequency)) <= RINGING_MATCH_CENTS),
+		)
 	}
 
-	/** Is `pitch` (far from the string being tuned) a tuned string, or its octave, ringing on? */
-	function isTunedStringRinging(pitch: number): boolean {
-		for (const index of tunedStrings) {
-			if (index === lockedStringIndex) continue
-			const f = tuning.tuning[index].frequency
-			if (
-				Math.abs(centsOff(pitch, f)) <= RINGING_MATCH_CENTS ||
-				Math.abs(centsOff(pitch, 2 * f)) <= RINGING_MATCH_CENTS
-			) {
-				return true
-			}
-		}
-		return false
-	}
-
-	/** The frame as cents from the string being tuned, or null when it is not this string */
+	/** The frame as cents from the string being read, or null when it is not this string */
 	function read(
 		{ pitch, clarity, fundamentalShare, harmonicSpread }: AudioFrame,
 		now: number,
@@ -285,7 +343,11 @@ export function createTunerEngine(
 			cents -= 1200
 			counters.octaveFolded++
 		}
-		if (Math.abs(cents) > NEAR_TARGET_CENTS && isTunedStringRinging(pitch)) {
+		const isOther =
+			heardAt === null
+				? Math.abs(cents) > NEAR_TARGET_CENTS && isAnotherRinging(pitch)
+				: Math.abs(cents - heardAt) > MAX_JUMP_CENTS
+		if (isOther) {
 			counters.ringing++
 			return null
 		}
@@ -293,6 +355,7 @@ export function createTunerEngine(
 			counters.phantom++
 			return null
 		}
+		heardAt = cents
 		return cents
 	}
 
@@ -342,7 +405,7 @@ export function createTunerEngine(
 	}
 
 	function showReading(clarity: number, now: number) {
-		if (smoothed === null) return
+		if (smoothed === null || recent.length < MIN_READINGS_IN_TUNE) return
 		lastDisplayTime = now
 		display.frequency = Math.round(frequencyAt(smoothed, target()) * 10) / 10
 		display.cents = Math.round(smoothed) || 0
@@ -356,11 +419,7 @@ export function createTunerEngine(
 	function noReading(now: number, isDisplayFrame: boolean) {
 		if (lastReadingTime !== null && now - lastReadingTime < SIGNAL_HOLD_MS) return
 		lastReadingTime = null
-		recent = []
-		smoothed = null
-		inTune = false
-		inTuneMs = 0
-		offSince = null
+		startReading()
 		if (isDisplayFrame) {
 			lastDisplayTime = now
 			display.frequency = null
@@ -371,23 +430,35 @@ export function createTunerEngine(
 		}
 	}
 
-	function confirmString() {
-		const index = lockedStringIndex
+	function confirmString(index: number) {
 		log.add(
 			`STRING_CONFIRMED str=${index} at ${(smoothed ?? 0).toFixed(2)}¢ after ${inTuneMs.toFixed(0)}ms in tune`,
 		)
 		tunedStrings = new Set(tunedStrings).add(index)
-		advanceToNextUntuned(index)
+		if (tunedStrings.size === tuning.tuning.length) {
+			// The display keeps the last reading, full ring and all
+			allTuned = true
+			onAllTuned()
+		}
+	}
+
+	/** A tuned string that has stayed out of tune as long as it takes to be confirmed */
+	function unmarkString(index: number) {
+		log.add(`STRING_OUT_OF_TUNE str=${index} at ${(smoothed ?? 0).toFixed(2)}¢`)
+		const next = new Set(tunedStrings)
+		next.delete(index)
+		tunedStrings = next
 	}
 
 	function process(frame: AudioFrame, now: number) {
 		if (allTuned) return
+		if (frame.onset !== null) noteStarted(frame.onset, now)
 		const tickMs = lastTick === null ? 0 : Math.min(MAX_TICK_MS, Math.max(0, now - lastTick))
 		lastTick = now
 		counters.total++
 		const isDisplayFrame = now - lastDisplayTime >= DISPLAY_INTERVAL_MS
 
-		const cents = read(frame, now)
+		const cents = stringIndex === null ? null : read(frame, now)
 		if (cents === null) noReading(now, isDisplayFrame)
 		else {
 			takeReading(cents, trustIn(frame), now, tickMs)
@@ -396,9 +467,9 @@ export function createTunerEngine(
 
 		if (now - lastLogTime >= LOG_INTERVAL_MS) {
 			lastLogTime = now
-			const s = tuning.tuning[lockedStringIndex]
+			const s = stringIndex === null ? null : tuning.tuning[stringIndex]
 			log.add(
-				`t=${(now / 1000).toFixed(2)}s str=${s.note}${s.octave}(${s.frequency.toFixed(1)}Hz)` +
+				`t=${(now / 1000).toFixed(2)}s str=${s ? `${s.note}${s.octave}(${s.frequency.toFixed(1)}Hz)` : '-'}` +
 					` pitch=${frame.pitch.toFixed(2)}Hz clarity=${frame.clarity.toFixed(3)}` +
 					` share=${frame.fundamentalShare.toFixed(2)} spread=${frame.harmonicSpread.toFixed(1)}¢ rms=${frame.rms.toFixed(4)}` +
 					` reading=${cents === null ? '-' : `${cents.toFixed(1)}¢`}` +
@@ -407,16 +478,25 @@ export function createTunerEngine(
 			)
 		}
 
-		if (inTune && inTuneMs >= cfg.stableMs) confirmString()
+		if (stringIndex === null) return
+		const isMarked = tunedStrings.has(stringIndex)
+		if (!isMarked && inTune && inTuneMs >= cfg.stableMs) confirmString(stringIndex)
+		if (isMarked && offSince !== null && now - offSince >= cfg.stableMs) unmarkString(stringIndex)
 	}
 
 	return {
 		display,
-		get lockedStringIndex() {
-			return lockedStringIndex
+		get stringIndex() {
+			return stringIndex
+		},
+		get lockedIndex() {
+			return lockedIndex
 		},
 		get targetFrequency() {
 			return target()
+		},
+		get range() {
+			return range
 		},
 		get tunedStrings() {
 			return tunedStrings
@@ -429,10 +509,11 @@ export function createTunerEngine(
 		},
 		counters,
 		process,
-		selectString,
+		toggleLock,
 		setTuning(next) {
 			tuning = next
 			cfg = instrumentConfig(next.category)
+			range = rangeOf(next)
 			reset()
 		},
 		reset,

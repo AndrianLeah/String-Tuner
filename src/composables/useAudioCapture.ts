@@ -9,9 +9,12 @@
  *   - Run the requestAnimationFrame tick loop at ~60fps
  *   - Low-pass the sound around the string (src/tuner/filter.ts), gate silence against the
  *     room's own noise level, run the pitch detector, deliver one AudioFrame per tick
+ *   - Tell when a note starts (src/tuner/pluck.ts), and wait until the analysis holds only that
+ *     note before giving its pitch
  *
- * Knows nothing about tunings, cents or UI state: only the frequency it should listen around
- * (`setTarget`), which aims the low-pass filter and plans the analysis (src/tuner/detector.ts).
+ * Knows nothing about tunings, cents or UI state: only where new notes may be (`setRange`) and
+ * the frequency it should listen around (`setTarget`), which aims the low-pass filter and plans
+ * the analysis (src/tuner/detector.ts).
  */
 import { readonly, ref } from 'vue'
 import {
@@ -22,14 +25,21 @@ import {
 	type AnalysisPlan,
 } from '../tuner/detector'
 import { FILTER_WARM_UP, lowPass } from '../tuner/filter'
+import { createPluckFinder, type PitchRange, type PluckFinder } from '../tuner/pluck'
 
 /**
  * Minimum ms between ticks. 16ms ≈ 60fps: fast enough to follow a peg being turned. The
  * engine throttles what the UI sees to ~30fps on its own.
  */
 const TICK_INTERVAL_MS = 16
-/** Before the first string is known: the low E of a guitar */
+/** Before anything is known: the strings of a guitar, a fourth or so beyond either end */
 const DEFAULT_TARGET_HZ = 82.41
+const DEFAULT_RANGE: PitchRange = { lowHz: 62, highHz: 440 }
+/**
+ * With other strings ringing, a new note is read once it fills the analysis, or nearly: the
+ * oldest 40 ms count for little, and the note began a little before it was told
+ */
+const NOTE_FILLS_EARLY_MS = 40
 /**
  * Below this RMS (−60 dBFS) a frame is silence whatever the room. Low enough for an unplugged
  * electric guitar or a far phone microphone; the detector's clarity tells noise apart above it.
@@ -60,9 +70,17 @@ export interface AudioFrame {
 	harmonicSpread: number
 	/** RMS level of the filtered input analysed */
 	rms: number
+	/** Pitch (Hz, to a fraction of a semitone) of a note that has just started; null otherwise */
+	onset: number | null
 }
 
-const SILENT = { pitch: 0, clarity: 0, fundamentalShare: 0, harmonicSpread: Infinity }
+const SILENT = {
+	pitch: 0,
+	clarity: 0,
+	fundamentalShare: 0,
+	harmonicSpread: Infinity,
+	onset: null,
+}
 
 export function useAudioCapture() {
 	const isCapturing = ref(false)
@@ -77,6 +95,10 @@ export function useAudioCapture() {
 	const filtered = new Float32Array(MAX_RAW_LENGTH)
 	let plan: AnalysisPlan | null = null
 	let targetHz = DEFAULT_TARGET_HZ
+	let range = DEFAULT_RANGE
+	let finder: PluckFinder | null = null
+	/** Until when (ms) a new note is too young to be read */
+	let youngUntil = 0
 	let onTick: ((frame: AudioFrame) => void) | null = null
 	let lastTickTime = 0
 	/** The room's noise level, dBFS */
@@ -88,6 +110,10 @@ export function useAudioCapture() {
 		if (audioCtx) plan = planAnalysis(targetHz, audioCtx.sampleRate)
 	}
 
+	function applyRange() {
+		if (audioCtx) finder = createPluckFinder(range, audioCtx.sampleRate)
+	}
+
 	function trackNoise(rms: number) {
 		const db = 20 * Math.log10(Math.max(rms, 1e-9))
 		noiseDb +=
@@ -97,7 +123,7 @@ export function useAudioCapture() {
 	}
 
 	function tick(timestamp: number) {
-		if (!analyser || !plan) return
+		if (!analyser || !plan || !finder) return
 		animationId = requestAnimationFrame(tick)
 		if (timestamp - lastTickTime < TICK_INTERVAL_MS) return
 		lastTickTime = timestamp
@@ -114,6 +140,15 @@ export function useAudioCapture() {
 		for (let i = from; i < MAX_RAW_LENGTH; i++) sumSq += filtered[i] * filtered[i]
 		const rms = Math.sqrt(sumSq / plan.rawLength)
 
+		const { onset, starting, alone } = finder.hear(raw, timestamp)
+		if (onset !== null) {
+			// Told first: it may aim the analysis at another string, with another length
+			onTick?.({ ...SILENT, rms, onset })
+			const fills = (plan.rawLength / plan.sampleRate) * 1000 - NOTE_FILLS_EARLY_MS
+			youngUntil = alone ? timestamp : timestamp + fills
+			return
+		}
+
 		// Silence: below the absolute floor, or not clearly above the room's noise
 		const gate = Math.max(MIN_GATE_RMS, GATE_OVER_NOISE * 10 ** (noiseDb / 20))
 		if (rms < gate) {
@@ -124,14 +159,16 @@ export function useAudioCapture() {
 
 		const estimate = detector.analyze(filtered, plan)
 		if (!estimate || estimate.clarity < NOISE_CLARITY) trackNoise(rms)
+		const canRead = !starting && timestamp >= youngUntil
 		onTick?.(
 			estimate
 				? {
-						pitch: estimate.refined ? estimate.frequency : 0,
+						pitch: canRead && estimate.refined ? estimate.frequency : 0,
 						clarity: estimate.clarity,
 						fundamentalShare: estimate.fundamentalShare,
 						harmonicSpread: estimate.harmonicSpread,
 						rms,
+						onset: null,
 					}
 				: { ...SILENT, rms },
 		)
@@ -139,11 +176,12 @@ export function useAudioCapture() {
 
 	async function startCapture(
 		tickCallback: (frame: AudioFrame) => void,
-		options?: { targetHz?: number },
+		options?: { targetHz?: number; range?: PitchRange },
 	): Promise<void> {
 		captureError.value = null
 		onTick = tickCallback
 		if (options?.targetHz) targetHz = options.targetHz
+		if (options?.range) range = options.range
 		try {
 			// Created before the permission prompt, while the tap that started it still counts
 			// as a user gesture: Safari keeps an AudioContext created later suspended.
@@ -165,6 +203,8 @@ export function useAudioCapture() {
 			analyser.fftSize = MAX_RAW_LENGTH
 			ctx.createMediaStreamSource(stream).connect(analyser)
 			applyTarget()
+			applyRange()
+			youngUntil = 0
 
 			isCapturing.value = true
 			lastTickTime = 0
@@ -188,15 +228,22 @@ export function useAudioCapture() {
 		analyser = null
 		stream = null
 		plan = null
+		finder = null
 		onTick = null
 		isCapturing.value = false
 	}
 
-	/** Listen around `hz`: call when the string being tuned changes. */
+	/** Listen around `hz`: call when the string being read changes. */
 	function setTarget(hz: number) {
 		if (!(hz > 0)) return
 		targetHz = hz
 		applyTarget()
+	}
+
+	/** Listen for new notes in `next`: call when the tuning changes. */
+	function setRange(next: PitchRange) {
+		range = next
+		applyRange()
 	}
 
 	return {
@@ -205,5 +252,6 @@ export function useAudioCapture() {
 		startCapture,
 		stopCapture,
 		setTarget,
+		setRange,
 	}
 }
