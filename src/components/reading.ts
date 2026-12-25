@@ -5,6 +5,16 @@ import { noteName, type NoteNames, type TuningPreset } from '../data/tunings'
 /** vue-i18n's t, as much of it as is needed here */
 type Translate = (key: string, given?: Record<string, unknown>) => string
 
+/** Numbers as the language writes them: 108.2, or 108,2 */
+function number(value: number, digits: number, locale: string): string {
+	return new Intl.NumberFormat(locale, {
+		minimumFractionDigits: digits,
+		maximumFractionDigits: digits,
+		useGrouping: false,
+	}).format(value)
+}
+export const hertz = (hz: number, locale: string) => `${number(hz, 1, locale)} Hz`
+
 export interface Moment {
 	tuning: TuningPreset
 	names: NoteNames
@@ -53,13 +63,6 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 		return name + (sign ?? '')
 	}
 	const numberOf = (i: number) => tuning.tuning.length - i
-	const number = (value: number, digits: number) =>
-		new Intl.NumberFormat(locale, {
-			minimumFractionDigits: digits,
-			maximumFractionDigits: digits,
-			useGrouping: false,
-		}).format(value)
-	const hertz = (hz: number | null) => (hz === null ? undefined : `${number(hz, 1)} Hz`)
 
 	if (asking) return { ...say('mic.asking.title'), body: t('mic.asking.body') }
 	if (problem) {
@@ -73,7 +76,7 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 			: t('tuner.string', { n: numberOf(playing) })
 		return {
 			...say('tuner.playing', detail, { note: nameOf(playing) }),
-			frequency: hertz(frequency),
+			frequency: hertz(frequency, locale),
 		}
 	}
 	if (!listening) {
@@ -103,7 +106,7 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 			: t(isLocked ? 'tuner.stringLocked' : 'tuner.string', string),
 		tone: hint === 'in-range' ? 'ok' : 'off',
 		arrow: hint === 'too-low' ? 'up' : hint === 'too-high' ? 'down' : undefined,
-		cents: sign + number(Math.abs(rounded), digits),
-		frequency: hertz(moment.frequency),
+		cents: sign + number(Math.abs(rounded), digits, locale),
+		frequency: moment.frequency === null ? undefined : hertz(moment.frequency, locale),
 	}
 }

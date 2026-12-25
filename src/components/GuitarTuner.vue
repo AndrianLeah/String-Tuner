@@ -1,25 +1,28 @@
 <script setup lang="ts">
 /** The main screen: the lamp panel, what to do, the strings, and the bar with the three keys. */
 import { Capacitor } from '@capacitor/core'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfig } from '../composables/useConfig'
 import { useReferenceTone } from '../composables/useReferenceTone'
 import { PANEL_VIEWS, useSettings } from '../composables/useSettings'
 import { useTuner } from '../composables/useTuner'
+import { decodeTuning, type OwnTuning } from '../data/ownTuning'
 import { noteName } from '../data/tunings'
 import LampPanel from '../panel/LampPanel.vue'
 import { INITIAL_STATE, TRACE_LENGTH, type PanelState } from '../panel/scenes'
+import { TUNING_HASH } from '../services/share'
 import { UiLampKey, UiMark } from '../ui'
 import TunerReadout from './TunerReadout.vue'
 import { readingOf } from './reading'
 import SettingsMenu from './SettingsMenu.vue'
 import StartKey from './StartKey.vue'
 import StringKeys from './StringKeys.vue'
+import TuningEditor from './TuningEditor.vue'
 import TuningSelector from './TuningSelector.vue'
 
 const { t, locale } = useI18n()
-const { activeTuning } = useConfig()
+const { activeTuning, selectTuning } = useConfig()
 const { settings, setSetting } = useSettings()
 const tuner = useTuner(
 	activeTuning,
@@ -30,6 +33,8 @@ const tone = useReferenceTone()
 
 const tuningsOpen = ref(false)
 const settingsOpen = ref(false)
+/** What the editor is open on; without an id it is a new tuning */
+const editing = shallowRef<{ draft: OwnTuning; id?: string } | null>(null)
 
 // ── Start and Stop ──────────────────────────────────────────────────────────
 /** Once allowed, the microphone opens faster than this: a longer wait is the device asking */
@@ -65,6 +70,30 @@ function onString(index: number) {
 	else tone.play(index, activeTuning.value.tuning[index].frequency)
 }
 watch(activeTuning, () => void tone.stop())
+
+/** A new tuning is made to be used; one changed from the list goes back to it */
+function onSaved(id: string) {
+	if (editing.value?.id === undefined) {
+		selectTuning(id)
+		tuningsOpen.value = false
+	}
+	editing.value = null
+}
+
+/** A tuning someone shared, in the address: the editor opens on it, and the address is cleaned */
+function openShared() {
+	if (!location.hash.startsWith(TUNING_HASH)) return
+	const draft = decodeTuning(location.hash.slice(TUNING_HASH.length))
+	history.replaceState(history.state, '', location.pathname + location.search)
+	if (!draft) return
+	if (isListening.value) tuner.stop()
+	void tone.stop()
+	tuningsOpen.value = settingsOpen.value = false
+	editing.value = { draft }
+}
+openShared()
+window.addEventListener('hashchange', openShared)
+onScopeDispose(() => window.removeEventListener('hashchange', openShared))
 
 /** The string that sounds has been in tune for long enough */
 const confirmed = computed(
@@ -213,10 +242,25 @@ const tuningName = computed(() => {
 
 	<Teleport to="body">
 		<Transition name="ui-sheet">
-			<TuningSelector v-if="tuningsOpen" @close="tuningsOpen = false" />
+			<TuningSelector
+				v-if="tuningsOpen"
+				@close="tuningsOpen = false"
+				@edit="(draft, id) => (editing = { draft, id })"
+			/>
 		</Transition>
 		<Transition name="ui-sheet">
 			<SettingsMenu v-if="settingsOpen" @close="settingsOpen = false" />
+		</Transition>
+		<!-- Over the list, which is still there when it closes -->
+		<Transition name="ui-sheet">
+			<TuningEditor
+				v-if="editing"
+				:id="editing.id"
+				:draft="editing.draft"
+				@saved="onSaved"
+				@deleted="editing = null"
+				@close="editing = null"
+			/>
 		</Transition>
 	</Teleport>
 </template>
