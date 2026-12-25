@@ -29,6 +29,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
 	Object.assign(navigator, { vibrate: () => true })
 	i18n.global.locale.value = 'en'
+	setSetting('language', 'en')
 	setSetting('referencePitch', 440)
 	setSetting('capo', 0)
 	setSetting('view', 'needle')
@@ -149,7 +150,9 @@ describe('language', () => {
 		const { wrapper, key } = open()
 		expect(key('Language: English').text()).toBe('English')
 		await key('Language: English').trigger('click')
-		expect(rows(wrapper).slice(0, 2)).toEqual(['English', 'Italiano'])
+		expect(rows(wrapper)).toHaveLength(15)
+		expect(rows(wrapper).slice(0, 3)).toEqual(['English', 'Italiano', 'Español'])
+		expect(rows(wrapper).at(-1)).toBe('繁體中文')
 		expect(wrapper.find('[aria-current=true]').text()).toBe('English')
 	})
 
@@ -158,8 +161,8 @@ describe('language', () => {
 		const { wrapper, key } = open()
 		await key('Language: English').trigger('click')
 		await wrapper.findAll('.ui-list-row button')[1].trigger('click')
+		await vi.waitFor(() => expect(wrapper.find('h2').text()).toBe('Impostazioni'))
 		await vi.advanceTimersByTimeAsync(400)
-		expect(wrapper.find('h2').text()).toBe('Impostazioni')
 		expect(rows(wrapper)).toEqual([])
 		expect(saved().language).toBe('it')
 		expect(wrapper.emitted('close')).toBeUndefined()

@@ -301,7 +301,8 @@ const tuningName = computed(() => {
 
 .tuner__bar {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	/* Start is in the middle, unless a word of the tuning's name needs the room */
+	grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
 	align-items: center;
 	gap: var(--space-2);
 	padding: var(--space-5) var(--side) 0;
@@ -333,8 +334,9 @@ const tuningName = computed(() => {
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
-	hyphens: auto;
-	overflow-wrap: anywhere;
+	max-width: max(104px, 50vw - 130px);
+	overflow-wrap: break-word;
+	word-break: keep-all;
 	animation: name-in 160ms var(--ease-out);
 }
 @keyframes name-in {
@@ -360,8 +362,18 @@ const tuningName = computed(() => {
 	.tuner__bar {
 		gap: 4px;
 	}
+	.tuning-button {
+		gap: 2px;
+		font: var(--type-small);
+	}
+}
+
+/* Not much room beside the name of the tuning, nor on a small phone on its side */
+@media (max-width: 374px), (max-width: 719px) and (min-aspect-ratio: 11 / 10) {
 	.tuner__bar .start-key:not(.is-stop) {
 		min-width: 108px;
+		padding-inline: var(--space-3);
+		font-size: 16px;
 	}
 }
 
@@ -392,7 +404,8 @@ const tuningName = computed(() => {
 		grid-template: 1fr auto auto 1fr / auto minmax(0, 411px);
 		justify-content: center;
 		column-gap: 44px;
-		padding-block: 10px;
+		padding: 10px max(var(--space-5), env(safe-area-inset-right)) 10px
+			max(var(--space-5), env(safe-area-inset-left));
 	}
 	.tuner__panel {
 		grid-area: 1 / 1 / -1 / 2;

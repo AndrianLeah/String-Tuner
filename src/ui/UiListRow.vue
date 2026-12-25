@@ -91,6 +91,13 @@ const emit = defineEmits<{ select: [] }>()
 	flex: none;
 }
 
+/* A narrow list: the small print under the name says more than the one beside it */
+@media (max-width: 374px), (min-width: 640px) and (max-width: 719px) {
+	.ui-list-row:has(.ui-list-row__second) .ui-list-row__meta {
+		display: none;
+	}
+}
+
 @media (hover: hover) {
 	.ui-list-row:hover {
 		background: var(--surface-control);

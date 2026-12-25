@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "所有弦都調準了！",
+		"string": "第 {n} 弦",
+		"pluck": "撥動一根琴弦",
+		"anyString": "任意一根，順序不限",
+		"hintTooHigh": "調低",
+		"hintTooLow": "調高",
+		"hintInRange": "保持…",
+		"start": "開始",
+		"starting": "正在啟動…",
+		"stop": "停止",
+		"ready": "準備調音",
+		"hearString": "點一下琴弦即可試聽",
+		"hearNote": "點一下音名即可試聽",
+		"playing": "正在播放 {note}",
+		"playNote": "彈一個音",
+		"anyNote": "任意音高",
+		"pluckString": "撥動第 {n} 弦",
+		"locked": "已鎖定。點一下 {note} 解鎖",
+		"stringLocked": "第 {n} 弦，已鎖定",
+		"nearest": "最接近的音",
+		"inTune": "已調準",
+		"inTuneNote": "已調準",
+		"withCapo": "{name}，移調夾 {n} 格",
+		"stringKey": "第 {n} 弦，{note}"
+	},
+	"tuning": {
+		"mine": "我的調弦",
+		"chromatic": "半音階",
+		"strings": "{n} 弦"
+	},
+	"mic": {
+		"asking": {
+			"title": "請允許使用麥克風",
+			"body": "裝置正在請求權限。聲音絕不會離開這部裝置。"
+		},
+		"blocked": {
+			"title": "麥克風已被封鎖",
+			"body": "點一下網址旁的圖示，允許此網站使用麥克風，然後再試一次。",
+			"bodyAndroid": "開啟手機設定，允許 String Tuner 使用麥克風，然後回到這裡。"
+		},
+		"missing": {
+			"title": "找不到麥克風",
+			"body": "請連接麥克風或附麥克風的耳機，然後再試一次。"
+		},
+		"busy": {
+			"title": "麥克風使用中",
+			"body": "另一個應用程式正在使用它。請關閉該應用程式，然後再試一次。"
+		},
+		"failed": {
+			"title": "麥克風無法啟動",
+			"body": "請關閉 String Tuner，重新開啟後再試一次。"
+		},
+		"lost": {
+			"title": "麥克風已停止",
+			"body": "準備好後請重新開始。"
+		},
+		"silent": {
+			"title": "麥克風沒有聲音",
+			"body": "請檢查麥克風是否已關閉或正由其他應用程式使用，然後再試一次。"
+		},
+		"retry": "再試一次"
+	},
+	"selector": {
+		"title": "調弦方式",
+		"guitar": "吉他",
+		"ukulele": "烏克麗麗",
+		"bass": "貝斯",
+		"violin": "小提琴",
+		"searchPlaceholder": "搜尋調弦…",
+		"noResults": "找不到調弦",
+		"new": "新增",
+		"own": "我的調弦",
+		"all": "全部調弦",
+		"edit": "編輯 {name}"
+	},
+	"settings": {
+		"title": "設定",
+		"panel": "面板",
+		"needle": "指針",
+		"strobe": "頻閃",
+		"graph": "曲線",
+		"tolerance": "音準容許範圍",
+		"cents": "±{n} 音分",
+		"referencePitch": "基準音高",
+		"referencePitchDown": "降低 1 Hz",
+		"referencePitchUp": "升高 1 Hz",
+		"capo": "移調夾",
+		"noCapo": "無移調夾",
+		"capoOn": "移調夾 {n} 格",
+		"capoDown": "低一格",
+		"capoUp": "高一格",
+		"noteNames": "音名",
+		"vibrate": "調準時震動",
+		"theme": "主題",
+		"light": "淺色",
+		"dark": "深色",
+		"language": "語言"
+	},
+	"editor": {
+		"new": "新增調弦",
+		"edit": "編輯調弦",
+		"name": "名稱",
+		"show": "調整內容",
+		"notes": "音名",
+		"fine": "微調（音分）",
+		"hear": "試聽第 {n} 弦",
+		"lower": "降低第 {n} 弦",
+		"raise": "升高第 {n} 弦",
+		"count": "弦數",
+		"fewer": "減少一根弦",
+		"more": "增加一根弦",
+		"save": "儲存",
+		"share": "分享",
+		"delete": "刪除",
+		"copied": "已複製連結",
+		"notShared": "無法分享連結",
+		"saveTitle": "要儲存變更嗎？",
+		"saveBody": "你變更了「{name}」。",
+		"discard": "捨棄",
+		"deleteTitle": "要刪除這個調弦嗎？",
+		"deleteBody": "「{name}」刪除後無法復原。",
+		"keep": "保留"
+	},
+	"common": {
+		"close": "關閉",
+		"clear": "清除",
+		"hertz": "{n} Hz"
+	}
+}

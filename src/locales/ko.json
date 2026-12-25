@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "모든 줄이 맞았습니다!",
+		"string": "{n}번 줄",
+		"pluck": "줄을 튕기세요",
+		"anyString": "어느 줄이든, 순서와 상관없이",
+		"hintTooHigh": "낮추세요",
+		"hintTooLow": "높이세요",
+		"hintInRange": "그대로 유지…",
+		"start": "시작",
+		"starting": "시작하는 중…",
+		"stop": "중지",
+		"ready": "조율할 준비가 됐습니다",
+		"hearString": "줄을 탭하면 소리가 납니다",
+		"hearNote": "음을 탭하면 소리가 납니다",
+		"playing": "{note} 재생 중",
+		"playNote": "음을 연주하세요",
+		"anyNote": "아무 음이나",
+		"pluckString": "{n}번 줄을 튕기세요",
+		"locked": "고정됨. 해제하려면 {note} 탭",
+		"stringLocked": "{n}번 줄, 고정됨",
+		"nearest": "가장 가까운 음",
+		"inTune": "맞았습니다",
+		"inTuneNote": "맞았습니다",
+		"withCapo": "{name}, 카포 {n}",
+		"stringKey": "{n}번 줄, {note}"
+	},
+	"tuning": {
+		"mine": "내 튜닝",
+		"chromatic": "크로매틱",
+		"strings": "{n}줄"
+	},
+	"mic": {
+		"asking": {
+			"title": "마이크를 허용해 주세요",
+			"body": "기기에서 권한을 요청하고 있습니다. 소리는 기기 밖으로 나가지 않습니다."
+		},
+		"blocked": {
+			"title": "마이크가 차단되었습니다",
+			"body": "웹 주소 옆의 아이콘을 탭하고 이 사이트에 마이크를 허용한 다음 다시 시도하세요.",
+			"bodyAndroid": "휴대전화 설정에서 String Tuner에 마이크를 허용한 다음 여기로 돌아오세요."
+		},
+		"missing": {
+			"title": "마이크를 찾을 수 없습니다",
+			"body": "마이크나 마이크가 있는 헤드셋을 연결한 다음 다시 시도하세요."
+		},
+		"busy": {
+			"title": "마이크가 사용 중입니다",
+			"body": "다른 앱이 사용하고 있습니다. 그 앱을 닫고 다시 시도하세요."
+		},
+		"failed": {
+			"title": "마이크가 시작되지 않았습니다",
+			"body": "String Tuner를 닫았다가 다시 열고 한 번 더 시도하세요."
+		},
+		"lost": {
+			"title": "마이크가 멈췄습니다",
+			"body": "준비되면 다시 시작하세요."
+		},
+		"silent": {
+			"title": "마이크에서 소리가 들리지 않습니다",
+			"body": "마이크가 꺼져 있거나 다른 앱이 사용 중인지 확인한 다음 다시 시도하세요."
+		},
+		"retry": "다시 시도"
+	},
+	"selector": {
+		"title": "튜닝",
+		"guitar": "기타",
+		"ukulele": "우쿨렐레",
+		"bass": "베이스",
+		"violin": "바이올린",
+		"searchPlaceholder": "튜닝 검색…",
+		"noResults": "튜닝이 없습니다",
+		"new": "새로 만들기",
+		"own": "내가 만든 튜닝",
+		"all": "모든 튜닝",
+		"edit": "{name} 편집"
+	},
+	"settings": {
+		"title": "설정",
+		"panel": "패널",
+		"needle": "바늘",
+		"strobe": "스트로브",
+		"graph": "그래프",
+		"tolerance": "맞는 것으로 보는 범위",
+		"cents": "±{n}센트",
+		"referencePitch": "기준음",
+		"referencePitchDown": "1 Hz 낮추기",
+		"referencePitchUp": "1 Hz 높이기",
+		"capo": "카포",
+		"noCapo": "카포 없음",
+		"capoOn": "카포 {n}",
+		"capoDown": "한 프렛 낮추기",
+		"capoUp": "한 프렛 높이기",
+		"noteNames": "음이름",
+		"vibrate": "맞으면 진동",
+		"theme": "테마",
+		"light": "밝게",
+		"dark": "어둡게",
+		"language": "언어"
+	},
+	"editor": {
+		"new": "새 튜닝",
+		"edit": "튜닝 편집",
+		"name": "이름",
+		"show": "바꿀 것",
+		"notes": "음",
+		"fine": "미세 조정(센트)",
+		"hear": "{n}번 줄 듣기",
+		"lower": "{n}번 줄 낮추기",
+		"raise": "{n}번 줄 높이기",
+		"count": "줄 수",
+		"fewer": "줄 하나 빼기",
+		"more": "줄 하나 더하기",
+		"save": "저장",
+		"share": "공유",
+		"delete": "삭제",
+		"copied": "링크를 복사했습니다",
+		"notShared": "링크를 공유할 수 없었습니다",
+		"saveTitle": "변경 내용을 저장할까요?",
+		"saveBody": "“{name}”이(가) 변경되었습니다.",
+		"discard": "저장 안 함",
+		"deleteTitle": "이 튜닝을 삭제할까요?",
+		"deleteBody": "“{name}”은(는) 되돌릴 수 없습니다.",
+		"keep": "유지"
+	},
+	"common": {
+		"close": "닫기",
+		"clear": "지우기",
+		"hertz": "{n} Hz"
+	}
+}

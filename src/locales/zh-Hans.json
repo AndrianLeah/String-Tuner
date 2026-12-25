@@ -22,7 +22,7 @@
 		"nearest": "最接近的音",
 		"inTune": "已调准",
 		"inTuneNote": "已调准",
-		"withCapo": "{name}，变调夹 {n} 品",
+		"withCapo": "{name}，变调夹 {n} 品",
 		"stringKey": "第 {n} 弦，{note}"
 	},
 	"tuning": {
@@ -63,13 +63,13 @@
 		"retry": "重试"
 	},
 	"selector": {
-		"title": "调音方式",
+		"title": "调弦方式",
 		"guitar": "吉他",
 		"ukulele": "尤克里里",
 		"bass": "贝斯",
 		"violin": "小提琴",
-		"searchPlaceholder": "搜索调音…",
-		"noResults": "未找到调音方式",
+		"searchPlaceholder": "搜索调弦…",
+		"noResults": "未找到调弦",
 		"new": "新建",
 		"own": "我的调弦",
 		"all": "全部调弦",
@@ -84,7 +84,6 @@
 		"tolerance": "音准容差",
 		"cents": "±{n} 音分",
 		"referencePitch": "基准音高",
-		"referencePitchValue": "A4 = {hz} Hz",
 		"referencePitchDown": "降低 1 Hz",
 		"referencePitchUp": "升高 1 Hz",
 		"capo": "变调夹",
@@ -126,6 +125,7 @@
 	},
 	"common": {
 		"close": "关闭",
-		"clear": "清除"
+		"clear": "清除",
+		"hertz": "{n} Hz"
 	}
 }

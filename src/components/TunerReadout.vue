@@ -9,15 +9,21 @@ import type { Reading } from './reading'
 
 const props = defineProps<{ reading: Reading }>()
 
-/** About how wide words are, in the height of their letters: East Asian ones are square */
-const widthOf = (words: string) =>
-	[...words].reduce((all, letter) => all + (letter > '\u2E7F' ? 1 : 0.56), 0)
+const WIDE = /[mwMWжшщюыфмШЩЮЖФМ…]/
+const NARROW = /[\s.,!:'’iljtfrıíìîії]/
+
+/** About how wide a letter is, in the height of the letters: East Asian ones are square */
+function widthOf(letter: string): number {
+	if (letter > '\u2E7F') return 1
+	if (WIDE.test(letter)) return 0.88
+	return NARROW.test(letter) ? 0.36 : 0.6
+}
 
 /** Long words, in some languages, take smaller letters rather than a second line */
 const room = computed(() => {
 	const { title, arrow, cents } = props.reading
 	return {
-		'--title': widthOf(title),
+		'--title': [...title].reduce((all, letter) => all + widthOf(letter), 0),
 		'--beside': (arrow ? 1.1 : 0) + (cents ? cents.length * 0.6 + 0.4 : 0),
 	}
 })
@@ -78,7 +84,7 @@ const said = computed(() => {
 	gap: var(--space-2);
 	min-width: 0;
 	font-size: clamp(
-		18px,
+		17px,
 		calc((100cqw - var(--beside) * var(--largest)) / var(--title)),
 		var(--largest)
 	);

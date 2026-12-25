@@ -44,7 +44,8 @@ const face = useTemplateRef('face')
 	background: var(--text-primary);
 	color: var(--text-inverse);
 	font: var(--type-main);
-	white-space: nowrap;
+	line-height: 22px;
+	text-wrap: balance;
 	cursor: pointer;
 	touch-action: manipulation;
 	transition:

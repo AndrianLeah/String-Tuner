@@ -28,7 +28,7 @@ import {
 import LanguageList from './LanguageList.vue'
 
 const emit = defineEmits<{ close: [] }>()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const { setTheme } = useTheme()
 const { settings, setSetting } = useSettings()
 
@@ -81,7 +81,9 @@ const themeOptions = computed<SegmentOption<AppTheme>[]>(() => [
 ])
 
 const languagesOpen = ref(false)
-const language = computed(() => LANGUAGES.find(({ code }) => code === locale.value)?.name)
+const language = computed(
+	() => LANGUAGES.find(({ code }) => code === settings.value.language)?.name,
+)
 </script>
 
 <template>
@@ -111,7 +113,7 @@ const language = computed(() => LANGUAGES.find(({ code }) => code === locale.val
 						:min="MIN_REFERENCE_PITCH"
 						:max="MAX_REFERENCE_PITCH"
 						:label="t('settings.referencePitch')"
-						:value-text="t('settings.referencePitchValue', { hz: referencePitch })"
+						:value-text="`A4 = ${t('common.hertz', { n: referencePitch })}`"
 						:decrement-label="t('settings.referencePitchDown')"
 						:increment-label="t('settings.referencePitchUp')"
 					/>

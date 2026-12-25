@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import { useConfig } from '../composables/useConfig'
 import { useSettings } from '../composables/useSettings'
 import { stringAt } from '../data/ownTuning'
-import { i18n } from '../i18n'
+import { i18n, showLanguage } from '../i18n'
 import TuningSelector from './TuningSelector.vue'
 
 const { config, activeTuning, selectTuning, saveTuning, deleteCustomTuning } = useConfig()
@@ -181,7 +181,7 @@ it('says how many strings, one or more, in the language of the app', async () =>
 	const { row } = open()
 	const meta = (name: string) => row(name).find('.ui-list-row__meta').text()
 	expect([meta('One'), meta('Standard')]).toEqual(['1 string', '6 strings'])
-	i18n.global.locale.value = 'it'
+	await showLanguage('it')
 	await nextTick()
 	expect([meta('One'), meta('Standard')]).toEqual(['1 corda', '6 corde'])
 })

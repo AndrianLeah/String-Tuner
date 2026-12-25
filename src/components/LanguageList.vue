@@ -3,18 +3,19 @@ import { onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSettings } from '../composables/useSettings'
 import { LANGUAGES, type AppLanguage } from '../data/languages'
+import { showLanguage } from '../i18n'
 import { UiListRow, UiSheet } from '../ui'
 
 const emit = defineEmits<{ close: [] }>()
-const { t, locale } = useI18n()
-const { setSetting } = useSettings()
+const { t } = useI18n()
+const { settings, setSetting } = useSettings()
 
 /** Long enough to see the check drawn */
 const CHOSEN_MS = 300
 let closing: ReturnType<typeof setTimeout> | undefined
 function choose(language: AppLanguage) {
 	setSetting('language', language)
-	locale.value = language
+	void showLanguage(language)
 	clearTimeout(closing)
 	closing = setTimeout(() => emit('close'), CHOSEN_MS)
 }
@@ -35,7 +36,7 @@ onBeforeUnmount(() => clearTimeout(closing))
 				:key="code"
 				:lang="code"
 				:title="name"
-				:selected="code === locale"
+				:selected="code === settings.language"
 				@select="choose(code)"
 			/>
 		</div>

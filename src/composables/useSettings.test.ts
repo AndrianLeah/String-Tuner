@@ -50,6 +50,18 @@ describe('when the app starts', () => {
 		expect(loadSettings()).toEqual({ ...DEFAULTS, ...BEFORE })
 	})
 
+	it('Chinese from when there was only one is Simplified Chinese', async () => {
+		const { loadSettings } = await startWith({ ...BEFORE, language: 'zh' })
+		expect(loadSettings()).toEqual({ ...DEFAULTS, ...BEFORE, language: 'zh-Hans' })
+	})
+
+	it('speaks the language of the device, unless another was chosen', async () => {
+		const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['sv', 'de-AT'])
+		expect((await startWith()).loadSettings().language).toBe('de')
+		expect((await startWith({ language: 'ja' })).loadSettings().language).toBe('ja')
+		languages.mockRestore()
+	})
+
 	it('settings that cannot be read are the defaults', async () => {
 		const { loadSettings } = await startWith('{"theme": "light", "refer')
 		expect(loadSettings()).toMatchObject(DEFAULTS)

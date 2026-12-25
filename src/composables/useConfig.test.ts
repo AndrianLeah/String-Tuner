@@ -141,11 +141,11 @@ describe('own tunings', () => {
 
 	it('without a name it is "My tuning", in the language of the app', async () => {
 		const app = await startWith({})
-		const { i18n } = await import('../i18n')
+		const { i18n, showLanguage } = await import('../i18n')
 		const nameOf = (id: string) => app.config.value.customTunings.find((t) => t.id === id)?.name
 		i18n.global.locale.value = 'en'
 		expect(nameOf(app.saveTuning({ ...mine, name: '   ' }))).toBe('My tuning')
-		i18n.global.locale.value = 'it'
+		await showLanguage('it')
 		expect(nameOf(app.saveTuning({ ...mine, name: '' }))).toBe('La mia accordatura')
 	})
 

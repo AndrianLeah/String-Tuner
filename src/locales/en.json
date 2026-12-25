@@ -22,7 +22,7 @@
 		"nearest": "Nearest note",
 		"inTune": "In tune",
 		"inTuneNote": "In tune",
-		"withCapo": "{name}, capo {n}",
+		"withCapo": "{name}, capo {n}",
 		"stringKey": "String {n}, {note}"
 	},
 	"tuning": {
@@ -84,7 +84,6 @@
 		"tolerance": "In tune within",
 		"cents": "±{n} cent",
 		"referencePitch": "Reference pitch",
-		"referencePitchValue": "A4 = {hz} Hz",
 		"referencePitchDown": "Lower by 1 Hz",
 		"referencePitchUp": "Raise by 1 Hz",
 		"capo": "Capo",
@@ -126,6 +125,7 @@
 	},
 	"common": {
 		"close": "Close",
-		"clear": "Clear"
+		"clear": "Clear",
+		"hertz": "{n} Hz"
 	}
 }

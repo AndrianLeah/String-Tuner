@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { CHROMATIC, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
-import { i18n } from '../i18n'
+import { i18n, showLanguage } from '../i18n'
 import { readingOf, type Moment } from './reading'
 
 const guitar = PRESET_TUNINGS.find((t) => t.id === 'std6') as TuningPreset
@@ -92,9 +92,9 @@ describe('the numbers', () => {
 		])
 	})
 
-	it('have the frequency next to them, in the way of the language', () => {
+	it('have the frequency next to them, in the way of the language', async () => {
 		expect(read(A2).frequency).toBe('108.2 Hz')
-		i18n.global.locale.value = 'it'
+		await showLanguage('it')
 		expect(read({ ...A2, tenths: true })).toMatchObject({ frequency: '108,2 Hz', cents: '−28,4' })
 	})
 
@@ -129,8 +129,8 @@ describe('names', () => {
 		expect(read({ tuning: half, playing: 0, names: 'solfege' }).title).toBe('Playing Mi♭')
 	})
 
-	it('a note is "Accordato" and a string is "Accordata"', () => {
-		i18n.global.locale.value = 'it'
+	it('a note is "Accordato" and a string is "Accordata"', async () => {
+		await showLanguage('it')
 		const inTune = { ...A2, cents: 0, hint: 'in-range', confirmed: true } as const
 		expect(read(inTune).title).toBe('Accordata')
 		expect(read({ ...inTune, tuning: CHROMATIC, index: 43 }).title).toBe('Accordato')

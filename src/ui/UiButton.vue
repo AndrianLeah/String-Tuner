@@ -82,6 +82,11 @@ withDefaults(
 	text-overflow: ellipsis;
 }
 
+@media (max-width: 374px) {
+	.ui-button {
+		padding-inline: var(--space-4);
+	}
+}
 @media (hover: hover) {
 	.ui-button--plain:hover:not(:disabled) {
 		background: var(--surface-separator);

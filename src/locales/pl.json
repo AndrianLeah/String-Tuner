@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Wszystkie struny nastrojone!",
+		"string": "Struna {n}",
+		"pluck": "Szarpnij strunę",
+		"anyString": "Dowolną, w dowolnej kolejności",
+		"hintTooHigh": "Niżej",
+		"hintTooLow": "Wyżej",
+		"hintInRange": "Tak trzymaj…",
+		"start": "Start",
+		"starting": "Chwila…",
+		"stop": "Stop",
+		"ready": "Gotowe do strojenia",
+		"hearString": "Dotknij struny, aby ją usłyszeć",
+		"hearNote": "Dotknij nuty, aby ją usłyszeć",
+		"playing": "Brzmi {note}",
+		"playNote": "Zagraj dźwięk",
+		"anyNote": "Dowolny dźwięk",
+		"pluckString": "Szarpnij strunę {n}",
+		"locked": "Przypięta. Dotknij {note}, aby odpiąć",
+		"stringLocked": "Struna {n}, przypięta",
+		"nearest": "Najbliższy dźwięk",
+		"inTune": "Nastrojona",
+		"inTuneNote": "Czysto",
+		"withCapo": "{name}, kapodaster {n}",
+		"stringKey": "Struna {n}, {note}"
+	},
+	"tuning": {
+		"mine": "Mój strój",
+		"chromatic": "Chromatyczny",
+		"strings": "{n} struna | {n} struny | {n} strun"
+	},
+	"mic": {
+		"asking": {
+			"title": "Zezwól na mikrofon",
+			"body": "Urządzenie prosi o zgodę. Dźwięk nigdy go nie opuszcza."
+		},
+		"blocked": {
+			"title": "Mikrofon jest zablokowany",
+			"body": "Dotknij ikony obok adresu strony, zezwól tej stronie na mikrofon i spróbuj ponownie.",
+			"bodyAndroid": "Otwórz ustawienia telefonu, zezwól aplikacji String Tuner na mikrofon i wróć tutaj."
+		},
+		"missing": {
+			"title": "Nie znaleziono mikrofonu",
+			"body": "Podłącz mikrofon lub słuchawki z mikrofonem i spróbuj ponownie."
+		},
+		"busy": {
+			"title": "Mikrofon jest zajęty",
+			"body": "Używa go inna aplikacja. Zamknij ją i spróbuj ponownie."
+		},
+		"failed": {
+			"title": "Mikrofon się nie uruchomił",
+			"body": "Zamknij String Tuner, otwórz ponownie i spróbuj jeszcze raz."
+		},
+		"lost": {
+			"title": "Mikrofon się zatrzymał",
+			"body": "Uruchom ponownie, gdy zechcesz."
+		},
+		"silent": {
+			"title": "Mikrofon nie przekazuje dźwięku",
+			"body": "Sprawdź, czy nie jest wyłączony ani używany przez inną aplikację, i spróbuj ponownie."
+		},
+		"retry": "Ponów"
+	},
+	"selector": {
+		"title": "Stroje",
+		"guitar": "Gitara",
+		"ukulele": "Ukulele",
+		"bass": "Bas",
+		"violin": "Skrzypce",
+		"searchPlaceholder": "Szukaj stroju…",
+		"noResults": "Nie znaleziono stroju",
+		"new": "Nowy",
+		"own": "Twoje stroje",
+		"all": "Wszystkie stroje",
+		"edit": "Edytuj {name}"
+	},
+	"settings": {
+		"title": "Ustawienia",
+		"panel": "Panel",
+		"needle": "Igła",
+		"strobe": "Strobo",
+		"graph": "Wykres",
+		"tolerance": "Nastrojona z dokładnością do",
+		"cents": "±{n} cent",
+		"referencePitch": "Dźwięk wzorcowy",
+		"referencePitchDown": "O 1 Hz niżej",
+		"referencePitchUp": "O 1 Hz wyżej",
+		"capo": "Kapodaster",
+		"noCapo": "Bez kapodastra",
+		"capoOn": "Kapodaster {n}",
+		"capoDown": "O jeden próg niżej",
+		"capoUp": "O jeden próg wyżej",
+		"noteNames": "Nazwy dźwięków",
+		"vibrate": "Wibracja, gdy nastrojona",
+		"theme": "Motyw",
+		"light": "Jasny",
+		"dark": "Ciemny",
+		"language": "Język"
+	},
+	"editor": {
+		"new": "Nowy strój",
+		"edit": "Edycja stroju",
+		"name": "Nazwa",
+		"show": "Co zmieniać",
+		"notes": "Dźwięki",
+		"fine": "W centach",
+		"hear": "Posłuchaj struny {n}",
+		"lower": "Struna {n} niżej",
+		"raise": "Struna {n} wyżej",
+		"count": "Ile strun",
+		"fewer": "O jedną strunę mniej",
+		"more": "O jedną strunę więcej",
+		"save": "Zapisz",
+		"share": "Udostępnij",
+		"delete": "Usuń",
+		"copied": "Skopiowano link",
+		"notShared": "Nie udało się udostępnić linku",
+		"saveTitle": "Zapisać zmiany?",
+		"saveBody": "Zmieniono „{name}”.",
+		"discard": "Odrzuć",
+		"deleteTitle": "Usunąć ten strój?",
+		"deleteBody": "Nie będzie można odzyskać „{name}”.",
+		"keep": "Zachowaj"
+	},
+	"common": {
+		"close": "Zamknij",
+		"clear": "Wyczyść",
+		"hertz": "{n} Hz"
+	}
+}

@@ -59,9 +59,15 @@ p {
 	font: var(--type-body);
 }
 .ui-dialog__answers {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
+	display: flex;
+	flex-wrap: wrap;
 	gap: var(--space-3);
 	margin-top: var(--space-4);
+}
+/* Two halves; an answer that needs more than its half gets a line of its own */
+.ui-dialog__answers > * {
+	flex: 1 0 auto;
+	width: auto;
+	min-width: calc(50% - var(--space-3) / 2);
 }
 </style>

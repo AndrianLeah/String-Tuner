@@ -123,7 +123,7 @@ function create() {
 		@close="emit('close')"
 	>
 		<template #actions>
-			<UiButton :size="48" @click="create">
+			<UiButton class="new-tuning" :size="48" @click="create">
 				<template #mark><UiMark name="plus" /></template>
 				{{ t('selector.new') }}
 			</UiButton>
@@ -182,6 +182,25 @@ function create() {
 </template>
 
 <style scoped>
+/* When a long title leaves no room for the word, the plus is enough: the word goes to a second line,
+   which is out of sight */
+.new-tuning {
+	flex: 0 1 auto;
+	flex-wrap: wrap;
+	min-width: var(--size-key);
+	overflow: hidden;
+	line-height: var(--size-key);
+}
+.new-tuning :deep(.ui-mark) {
+	height: var(--size-key);
+}
+@media (max-width: 374px) {
+	.new-tuning {
+		width: var(--size-key);
+		padding: 0 var(--space-2);
+	}
+}
+
 .tuning-list {
 	position: relative;
 	display: grid;

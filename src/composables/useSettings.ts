@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { LANGUAGES, type AppLanguage } from '../data/languages'
+import { deviceLanguage, LANGUAGES, type AppLanguage } from '../data/languages'
 import { CONCERT_PITCH, type NoteNames } from '../data/tunings'
 import type { PanelView } from '../panel/scenes'
 import { browserStorage, renameKey } from '../services/storage'
@@ -40,13 +40,6 @@ function getSystemTheme(): AppTheme {
 	return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-function getSystemLanguage(): AppLanguage {
-	const lang = navigator.language?.split('-')[0]
-	if (lang === 'it') return 'it'
-	if (lang === 'zh') return 'zh'
-	return 'en'
-}
-
 const oneOf =
 	<T>(...values: readonly T[]) =>
 	(value: unknown): value is T =>
@@ -71,7 +64,7 @@ const isGood: { [K in keyof AppSettings]: (value: unknown) => value is AppSettin
 
 const defaults = (): AppSettings => ({
 	theme: getSystemTheme(),
-	language: getSystemLanguage(),
+	language: deviceLanguage(navigator.languages ?? []),
 	referencePitch: CONCERT_PITCH,
 	toleranceCents: 3,
 	capo: 0,
@@ -91,6 +84,8 @@ function readSaved(): Partial<Record<keyof AppSettings, unknown>> {
 
 function load(): AppSettings {
 	const saved = readSaved()
+	// What Chinese was called when there was only one
+	if (saved.language === 'zh') saved.language = 'zh-Hans'
 	const settings = defaults()
 	const take = <K extends keyof AppSettings>(key: K) => {
 		const value = saved[key]

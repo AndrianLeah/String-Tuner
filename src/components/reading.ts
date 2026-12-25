@@ -13,7 +13,8 @@ function number(value: number, digits: number, locale: string): string {
 		useGrouping: false,
 	}).format(value)
 }
-export const hertz = (hz: number, locale: string) => `${number(hz, 1, locale)} Hz`
+export const hertz = (hz: number, t: Translate, locale: string) =>
+	t('common.hertz', { n: number(hz, 1, locale) })
 
 export interface Moment {
 	tuning: TuningPreset
@@ -76,7 +77,7 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 			: t('tuner.string', { n: numberOf(playing) })
 		return {
 			...say('tuner.playing', detail, { note: nameOf(playing) }),
-			frequency: hertz(frequency, locale),
+			frequency: hertz(frequency, t, locale),
 		}
 	}
 	if (!listening) {
@@ -107,6 +108,6 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 		tone: hint === 'in-range' ? 'ok' : 'off',
 		arrow: hint === 'too-low' ? 'up' : hint === 'too-high' ? 'down' : undefined,
 		cents: sign + number(Math.abs(rounded), digits, locale),
-		frequency: moment.frequency === null ? undefined : hertz(moment.frequency, locale),
+		frequency: moment.frequency === null ? undefined : hertz(moment.frequency, t, locale),
 	}
 }

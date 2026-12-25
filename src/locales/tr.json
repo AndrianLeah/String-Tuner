@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Tüm teller akortlu!",
+		"string": "{n}. tel",
+		"pluck": "Bir tele vur",
+		"anyString": "Hangisi olursa, istediğin sırayla",
+		"hintTooHigh": "Pesleştir",
+		"hintTooLow": "Tizleştir",
+		"hintInRange": "Böyle tut…",
+		"start": "Başlat",
+		"starting": "Başlatılıyor…",
+		"stop": "Durdur",
+		"ready": "Akort için hazır",
+		"hearString": "Duymak için bir tele dokun",
+		"hearNote": "Duymak için bir notaya dokun",
+		"playing": "{note} çalıyor",
+		"playNote": "Bir nota çal",
+		"anyNote": "Herhangi bir nota",
+		"pluckString": "{n}. tele vur",
+		"locked": "Sabitlendi. Bırakmak için dokun: {note}",
+		"stringLocked": "{n}. tel, sabitlendi",
+		"nearest": "En yakın nota",
+		"inTune": "Akortlu",
+		"inTuneNote": "Akortlu",
+		"withCapo": "{name}, kapo {n}",
+		"stringKey": "{n}. tel, {note}"
+	},
+	"tuning": {
+		"mine": "Benim akordum",
+		"chromatic": "Kromatik",
+		"strings": "{n} tel"
+	},
+	"mic": {
+		"asking": {
+			"title": "Mikrofona izin ver",
+			"body": "Cihazın izin istiyor. Ses cihazından asla çıkmaz."
+		},
+		"blocked": {
+			"title": "Mikrofon engellendi",
+			"body": "Web adresinin yanındaki simgeye dokun, bu site için mikrofona izin ver, sonra tekrar dene.",
+			"bodyAndroid": "Telefonun ayarlarını aç, String Tuner için mikrofona izin ver, sonra buraya dön."
+		},
+		"missing": {
+			"title": "Mikrofon bulunamadı",
+			"body": "Bir mikrofon ya da mikrofonlu kulaklık bağla, sonra tekrar dene."
+		},
+		"busy": {
+			"title": "Mikrofon meşgul",
+			"body": "Başka bir uygulama kullanıyor. O uygulamayı kapat, sonra tekrar dene."
+		},
+		"failed": {
+			"title": "Mikrofon başlamadı",
+			"body": "String Tuner’ı kapat, yeniden aç ve bir kez daha dene."
+		},
+		"lost": {
+			"title": "Mikrofon durdu",
+			"body": "Hazır olduğunda yeniden başlat."
+		},
+		"silent": {
+			"title": "Mikrofondan ses gelmiyor",
+			"body": "Kapalı olmadığını ve başka bir uygulamanın kullanmadığını kontrol et, sonra tekrar dene."
+		},
+		"retry": "Tekrar dene"
+	},
+	"selector": {
+		"title": "Akortlar",
+		"guitar": "Gitar",
+		"ukulele": "Ukulele",
+		"bass": "Bas",
+		"violin": "Keman",
+		"searchPlaceholder": "Akort ara…",
+		"noResults": "Akort bulunamadı",
+		"new": "Yeni",
+		"own": "Senin akortların",
+		"all": "Tüm akortlar",
+		"edit": "Düzenle: {name}"
+	},
+	"settings": {
+		"title": "Ayarlar",
+		"panel": "Panel",
+		"needle": "İbre",
+		"strobe": "Strobo",
+		"graph": "Grafik",
+		"tolerance": "Akortlu sayılma payı",
+		"cents": "±{n} sent",
+		"referencePitch": "Referans perdesi",
+		"referencePitchDown": "1 Hz düşür",
+		"referencePitchUp": "1 Hz yükselt",
+		"capo": "Kapo",
+		"noCapo": "Kapo yok",
+		"capoOn": "Kapo {n}",
+		"capoDown": "Bir perde aşağı",
+		"capoUp": "Bir perde yukarı",
+		"noteNames": "Nota adları",
+		"vibrate": "Akortlu olunca titret",
+		"theme": "Tema",
+		"light": "Açık",
+		"dark": "Koyu",
+		"language": "Dil"
+	},
+	"editor": {
+		"new": "Yeni akort",
+		"edit": "Akordu düzenle",
+		"name": "Ad",
+		"show": "Ne değişsin",
+		"notes": "Notalar",
+		"fine": "İnce, sent olarak",
+		"hear": "{n}. teli dinle",
+		"lower": "{n}. teli pesleştir",
+		"raise": "{n}. teli tizleştir",
+		"count": "Kaç tel",
+		"fewer": "Bir tel eksilt",
+		"more": "Bir tel ekle",
+		"save": "Kaydet",
+		"share": "Paylaş",
+		"delete": "Sil",
+		"copied": "Bağlantı kopyalandı",
+		"notShared": "Bağlantı paylaşılamadı",
+		"saveTitle": "Değişiklikler kaydedilsin mi?",
+		"saveBody": "“{name}” değişti.",
+		"discard": "Kaydetme",
+		"deleteTitle": "Bu akort silinsin mi?",
+		"deleteBody": "“{name}” geri getirilemez.",
+		"keep": "Sakla"
+	},
+	"common": {
+		"close": "Kapat",
+		"clear": "Temizle",
+		"hertz": "{n} Hz"
+	}
+}

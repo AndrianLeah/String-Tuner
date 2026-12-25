@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import GuitarTuner from '../components/GuitarTuner.vue'
 import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
-import { i18n } from '../i18n'
+import { i18n, showLanguage } from '../i18n'
 import { openTuner } from '../test/session'
 import { installFakeAudio, VirtualInstrument } from '../test/virtualInstrument'
 import { useTuner } from './useTuner'
@@ -210,7 +210,7 @@ describe('what the player reads', () => {
 	})
 
 	it('in Italian too', async () => {
-		i18n.global.locale.value = 'it'
+		await showLanguage('it')
 		refuse('NotReadableError')
 		const { text, press, wrapper } = screen()
 		await press()

@@ -42,7 +42,11 @@ function onKeydown(event: KeyboardEvent, index: number) {
 <template>
 	<div
 		class="ui-segmented"
-		:class="{ 'is-forwards': forwards, 'has-pictures': $slots.picture }"
+		:class="{
+			'is-forwards': forwards,
+			'has-pictures': $slots.picture,
+			'is-crowded': options.length > 3,
+		}"
 		:style="{ '--count': options.length, '--index': selectedIndex }"
 		role="radiogroup"
 		:aria-label="label"
@@ -118,9 +122,15 @@ function onKeydown(event: KeyboardEvent, index: number) {
 }
 .ui-segment__label {
 	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* Two lines rather than half a word */
+	line-height: 20px;
+	overflow-wrap: anywhere;
+	text-wrap: balance;
+}
+/* Four words side by side on a phone: smaller letters as the screen gets narrower */
+.is-crowded .ui-segment {
+	padding: 0 1px;
+	font-size: min(16px, 3.9vw);
 }
 .has-pictures .ui-segment {
 	gap: 6px;

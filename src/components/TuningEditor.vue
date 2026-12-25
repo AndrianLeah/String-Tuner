@@ -83,7 +83,7 @@ const rows = computed(() =>
 			index,
 			/** Strings are counted from the thinnest */
 			number: strings.value.length - index,
-			hertz: hertz(hertzOf(string), locale.value),
+			hertz: hertz(hertzOf(string), t, locale.value),
 			...(way.value === 'notes'
 				? { value: midiOf(string), min: LOWEST_NOTE, max: HIGHEST_NOTE, text: noteOf(string) }
 				: { value: cents, min: -MAX_CENTS, max: MAX_CENTS, text: signed(cents) }),
@@ -301,6 +301,17 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 .editor-notice.is-shown {
 	opacity: 1;
 	transform: none;
+}
+
+/* The narrowest columns: the notes need the room of the frequencies */
+@media (max-width: 349px), (min-width: 640px) and (max-width: 719px) {
+	.editor-string {
+		grid-template-columns: 14px 48px minmax(140px, 184px);
+		justify-content: space-between;
+	}
+	.editor-string__hertz {
+		display: none;
+	}
 }
 
 /* Wide: the strings in two columns, thickest first down the left one */

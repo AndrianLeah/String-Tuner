@@ -68,7 +68,7 @@ const onKeydown = useModal(useTemplateRef<HTMLElement>('panel'), () => emit('clo
 header {
 	flex: none;
 	display: grid;
-	grid-template: 'title keys' auto 'toolbar toolbar' auto / 1fr auto;
+	grid-template: 'title keys' auto 'toolbar toolbar' auto / minmax(min-content, 1fr) auto;
 	align-items: center;
 	gap: var(--space-4) var(--space-3);
 	padding: var(--space-5) 0 var(--space-4);

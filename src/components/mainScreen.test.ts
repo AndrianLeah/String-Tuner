@@ -219,7 +219,7 @@ describe('the bar at the bottom', () => {
 		expect(pick.text()).toBe('Standard')
 		setSetting('capo', 2)
 		await nextTick()
-		expect(pick.text()).toBe('Standard, capo 2')
+		expect(pick.text()).toBe('Standard, capo\u00a02')
 		selectTuning('chromatic')
 		await nextTick()
 		expect(pick.text()).toBe('Chromatic')
