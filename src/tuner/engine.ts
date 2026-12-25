@@ -9,6 +9,8 @@
  *  3. Once in tune long enough, the string is confirmed. It is still the one being read: plucked
  *     again, it keeps its mark unless it stays out of tune as long.
  *  4. When every string is confirmed, report it (onAllTuned).
+ * In the chromatic tuning the strings are all the semitones: nothing is locked, a confirmed note
+ * is forgotten at the next one, and a pitch that glides past half way is read as its neighbour.
  *
  * It is fed one AudioFrame per tick (~60 fps) with the time of the tick: the pitch the detector
  * found (src/tuner/detector.ts) and how clear it was. Each frame becomes a reading, in cents
@@ -53,6 +55,11 @@ const RELEASE_EXTRA_CENTS = 1
 const OCTAVE_FOLD_CENTS = 300
 /** How far (cents) beyond the lowest and the highest string a note still belongs to them */
 const BEYOND_STRINGS_CENTS = 500
+/** …and beyond the lowest and the highest note of the chromatic tuning */
+const BEYOND_NOTES_CENTS = 60
+/** Chromatic: this far off (cents) for this many readings, the pitch is the next note's */
+const NEXT_NOTE_CENTS = 55
+const NEXT_NOTE_READINGS = 3
 /** Between two strings this much further apart (cents) or less, the one still to tune wins */
 const SAME_NOTE_CENTS = 1
 /** From one reading to the next, a string moves less than this (cents): a jump is another one */
@@ -170,9 +177,10 @@ export interface TunerEngine {
 /** From well below the lowest string to well above the highest */
 function rangeOf(tuning: TuningPreset): PitchRange {
 	const strings = tuning.tuning.map((s) => s.frequency)
+	const beyond = tuning.chromatic ? BEYOND_NOTES_CENTS : BEYOND_STRINGS_CENTS
 	return {
-		lowHz: frequencyAt(-BEYOND_STRINGS_CENTS, Math.min(...strings)),
-		highHz: frequencyAt(BEYOND_STRINGS_CENTS, Math.max(...strings)),
+		lowHz: frequencyAt(-beyond, Math.min(...strings)),
+		highHz: frequencyAt(beyond, Math.max(...strings)),
 	}
 }
 
@@ -185,6 +193,8 @@ export function createTunerEngine(
 	let range = rangeOf(tuning)
 	let tolerance = ACCEPT_CENTS
 	const settling = createSettleTracker()
+	/** Chromatic: readings in a row that are nearer to the next note */
+	let nextNoteReadings = 0
 
 	const display: TunerDisplay = {
 		frequency: null,
@@ -242,10 +252,12 @@ export function createTunerEngine(
 		inTuneMs = 0
 		offSince = null
 		settling.reset()
+		nextNoteReadings = 0
 	}
 
 	/** Read string `index` from here on, with nothing on the screen yet */
 	function readString(index: number | null) {
+		if (tuning.chromatic && index !== stringIndex) tunedStrings = new Set()
 		stringIndex = index
 		startReading()
 		lastReadingTime = null
@@ -267,6 +279,7 @@ export function createTunerEngine(
 	}
 
 	function toggleLock(index: number) {
+		if (tuning.chromatic) return
 		allTuned = false
 		if (lockedIndex === index) {
 			lockedIndex = null
@@ -414,6 +427,27 @@ export function createTunerEngine(
 		}
 	}
 
+	/**
+	 * Chromatic: past half way to the next note, read that one, the needle coming from its far
+	 * side. True when it has moved.
+	 */
+	function followToNextNote(): boolean {
+		if (stringIndex === null || smoothed === null) return false
+		nextNoteReadings = Math.abs(smoothed) > NEXT_NOTE_CENTS ? nextNoteReadings + 1 : 0
+		const next = stringIndex + Math.sign(smoothed)
+		if (nextNoteReadings < NEXT_NOTE_READINGS || !tuning.tuning[next]) return false
+		const step = centsOff(tuning.tuning[next].frequency, target())
+		tunedStrings = new Set()
+		stringIndex = next
+		const readings = recent.map((cents) => cents - step)
+		const needle = smoothed - step
+		startReading()
+		recent = readings
+		smoothed = needle
+		heardAt = needle
+		return true
+	}
+
 	function showReading(clarity: number, now: number) {
 		if (smoothed === null || recent.length < MIN_READINGS_IN_TUNE) return
 		lastDisplayTime = now
@@ -445,6 +479,7 @@ export function createTunerEngine(
 			`STRING_CONFIRMED str=${index} at ${(smoothed ?? 0).toFixed(2)}¢ after ${inTuneMs.toFixed(0)}ms in tune`,
 		)
 		tunedStrings = new Set(tunedStrings).add(index)
+		if (tuning.chromatic) return
 		if (tunedStrings.size === tuning.tuning.length) {
 			// The display keeps the last reading, full ring and all
 			allTuned = true
@@ -472,7 +507,9 @@ export function createTunerEngine(
 		if (cents === null) noReading(now, isDisplayFrame)
 		else {
 			takeReading(cents, trustIn(frame), now, tickMs)
-			if (isDisplayFrame || (inTune && inTuneMs >= cfg.stableMs)) showReading(frame.clarity, now)
+			const moved = tuning.chromatic && followToNextNote()
+			if (isDisplayFrame || moved || (inTune && inTuneMs >= cfg.stableMs))
+				showReading(frame.clarity, now)
 		}
 
 		if (now - lastLogTime >= LOG_INTERVAL_MS) {

@@ -32,12 +32,30 @@ export interface TuningPreset {
 	category: InstrumentCategory
 	/** Use flat names (Eb, Ab…) when displaying notes */
 	preferFlats?: boolean
+	/** Any note rather than the strings of an instrument: `tuning` holds every semitone */
+	chromatic?: true
 	/** From index 0 (thickest/lowest) to last (thinnest/highest) */
 	tuning: TuningString[]
 }
 
 function s(note: string, octave: number): TuningString {
 	return { note, octave, frequency: noteToFrequency(note, octave) }
+}
+
+const CHROMATIC_LOWEST = 23 // MIDI number of B0, the low string of a 5-string bass
+const CHROMATIC_HIGHEST = 88 // E6
+
+/** Any note, for an instrument or a tuning the app does not have */
+export const CHROMATIC: TuningPreset = {
+	id: 'chromatic',
+	name: 'Chromatic',
+	strings: CHROMATIC_HIGHEST - CHROMATIC_LOWEST + 1,
+	category: 'guitar',
+	chromatic: true,
+	tuning: Array.from({ length: CHROMATIC_HIGHEST - CHROMATIC_LOWEST + 1 }, (_, i) => {
+		const midi = CHROMATIC_LOWEST + i
+		return s(NOTE_ORDER[midi % 12], Math.floor(midi / 12) - 1)
+	}),
 }
 
 /**
