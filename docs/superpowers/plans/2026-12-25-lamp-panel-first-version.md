@@ -47,11 +47,13 @@ A throwaway trial on the virtual instruments settled the two open questions of t
 | Any string plucked while any other rings, all 31 tunings | The right string in 48–112 ms, never a wrong one |
 | The same with every string 40 cents flat or 35 sharp (guitar, ukulele, violin, 5-string bass) | Right, except 1 of 25 on the bass, flat: E1 ringing, then B0 |
 | Six guitar strings in tune | 8.9 s (9.2 s today) |
-| Strings that settle 5 or 8 cents flat | Never confirmed. Only an unlikely 3-second fall still passes |
+| Strings that settle 5 or 8 cents flat | Not confirmed when the fall takes up to 1.5 s. A slow one, over 3 s, is still confirmed too early: Task 21 finds out how slow a real guitar is |
 | Chromatic, all 66 notes from B0 to E6 | Within half a cent |
 | Noise alone for 8 s; a string ringing on after the plucked one died; a peg being turned | No false new note |
 | Second string half as loud, 0.5 s later | 28 of 30 found |
 | Second string a fifth as loud, 1.2 s later | 14 of 30 found. The louder string stays on screen, read correctly |
+| Wrong advice for a moment, right string | DADGAD, A3 plucked while G3 rings: 0.14 s. Violin and piccolo bass, the same string plucked again: 0.05 s |
+| Low strings left ringing for 4 s under a G3 that dies in 0.5 s | G3 is not confirmed: its sound is drowned |
 | Cost | 0.09 ms a tick |
 
 These are synthetic sounds. Task 6 and Task 21 check them on a real guitar.
