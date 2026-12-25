@@ -12,6 +12,9 @@
 		"starting": "Starting…",
 		"stop": "Stop"
 	},
+	"tuning": {
+		"mine": "My tuning"
+	},
 	"mic": {
 		"asking": {
 			"title": "Allow the microphone",

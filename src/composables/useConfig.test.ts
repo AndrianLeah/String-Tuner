@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick, watch } from 'vue'
 import { noteToFrequency, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import { stringAt } from '../data/ownTuning'
 import { useConfig } from './useConfig'
 import { useSettings } from './useSettings'
 
@@ -103,5 +104,81 @@ describe('a config saved under the old key', () => {
 		expect(activeTuning.value.name).toBe('Mine')
 		expect(localStorage.getItem('accordatore_config')).toBeNull()
 		expect(JSON.parse(localStorage.getItem('string-tuner-config') ?? 'null')).toEqual(old)
+	})
+})
+
+describe('own tunings', () => {
+	const mine = { name: 'Mine', category: 'bass' as const, tuning: [stringAt(28, 4), stringAt(33)] }
+	/** The app as it starts with this in the storage */
+	async function startWith(config: unknown) {
+		localStorage.clear()
+		localStorage.setItem('string-tuner-config', JSON.stringify(config))
+		vi.resetModules()
+		return (await import('./useConfig')).useConfig()
+	}
+	const saved = () => JSON.parse(localStorage.getItem('string-tuner-config') ?? 'null')
+
+	it('a new one is kept with an id of its own, and can be chosen', async () => {
+		const app = await startWith({})
+		const id = app.saveTuning(mine)
+		const other = app.saveTuning(mine)
+		expect(other).not.toBe(id)
+		app.selectTuning(id)
+		expect(app.activeTuning.value).toEqual({ ...mine, id, strings: 2 })
+		await nextTick()
+		expect(saved().customTunings.map((t: TuningPreset) => t.id)).toEqual([id, other])
+	})
+
+	it('one saved again keeps its id and its place; a running tuner sees it at once', async () => {
+		const app = await startWith({})
+		const id = app.saveTuning(mine)
+		app.saveTuning({ ...mine, name: 'Second' })
+		app.selectTuning(id)
+		expect(app.saveTuning({ ...mine, name: 'First', tuning: [stringAt(30)] }, id)).toBe(id)
+		expect(app.config.value.customTunings.map((t) => t.name)).toEqual(['First', 'Second'])
+		expect(app.activeTuning.value.tuning[0].note).toBe('F#')
+	})
+
+	it('without a name it is "My tuning", in the language of the app', async () => {
+		const app = await startWith({})
+		const { i18n } = await import('../i18n')
+		const nameOf = (id: string) => app.config.value.customTunings.find((t) => t.id === id)?.name
+		i18n.global.locale.value = 'en'
+		expect(nameOf(app.saveTuning({ ...mine, name: '   ' }))).toBe('My tuning')
+		i18n.global.locale.value = 'it'
+		expect(nameOf(app.saveTuning({ ...mine, name: '' }))).toBe('La mia accordatura')
+	})
+
+	it('a broken one in the storage is left out, the others are kept', async () => {
+		const good = { ...mine, id: 'own-1', strings: 2 }
+		const broken = { ...good, id: 'own-2', tuning: [{ note: 'E', octave: 1 }] }
+		const app = await startWith({ selectedTuningId: 'own-2', customTunings: [broken, good, null] })
+		expect(app.config.value.customTunings).toEqual([good])
+		expect(app.activeTuning.value.id).toBe('std6')
+	})
+
+	it('deleting the one in use goes back to Standard', async () => {
+		const app = await startWith({})
+		const id = app.saveTuning(mine)
+		app.selectTuning(id)
+		app.deleteCustomTuning(id)
+		expect(app.activeTuning.value.id).toBe('std6')
+		expect(app.config.value.customTunings).toEqual([])
+	})
+
+	it('where nothing can be stored the app still opens, and a change lasts until it is closed', async () => {
+		const no = () => {
+			throw new DOMException('', 'SecurityError')
+		}
+		vi.stubGlobal('localStorage', { getItem: no, setItem: no, removeItem: no })
+		onTestFinished(() => void vi.unstubAllGlobals())
+		vi.resetModules()
+		const app = (await import('./useConfig')).useConfig()
+		const { useSettings: freshSettings } = await import('./useSettings')
+		app.selectTuning(app.saveTuning(mine))
+		freshSettings().setSetting('capo', 1)
+		await nextTick()
+		expect(app.activeTuning.value.name).toBe('Mine')
+		expect(app.activeTuning.value.tuning[0].note).toBe('F')
 	})
 })

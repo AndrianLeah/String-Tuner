@@ -12,6 +12,9 @@
 		"starting": "正在启动…",
 		"stop": "停止"
 	},
+	"tuning": {
+		"mine": "我的调弦"
+	},
 	"mic": {
 		"asking": {
 			"title": "请允许使用麦克风",

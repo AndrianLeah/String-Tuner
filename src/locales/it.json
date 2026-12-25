@@ -12,6 +12,9 @@
 		"starting": "Avvio…",
 		"stop": "Stop"
 	},
+	"tuning": {
+		"mine": "La mia accordatura"
+	},
 	"mic": {
 		"asking": {
 			"title": "Consenti il microfono",

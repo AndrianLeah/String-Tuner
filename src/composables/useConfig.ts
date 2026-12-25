@@ -1,5 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue'
 import { applyCapo, calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import { cleanName, readSavedTuning, type OwnTuning } from '../data/ownTuning'
+import { i18n } from '../i18n'
 import { browserStorage, renameKey } from '../services/storage'
 import { useSettings } from './useSettings'
 
@@ -23,7 +25,9 @@ function loadFromStorage(): AppConfig {
 			const parsed = JSON.parse(raw) as Partial<AppConfig>
 			return {
 				selectedTuningId: parsed.selectedTuningId ?? 'std6',
-				customTunings: Array.isArray(parsed.customTunings) ? parsed.customTunings : [],
+				customTunings: Array.isArray(parsed.customTunings)
+					? parsed.customTunings.flatMap((saved) => readSavedTuning(saved) ?? [])
+					: [],
 			}
 		}
 	} catch {
@@ -31,6 +35,9 @@ function loadFromStorage(): AppConfig {
 	}
 	return { selectedTuningId: 'std6', customTunings: [] }
 }
+
+/** Unlike any other, on this device: crypto.randomUUID is missing on pages that are not secure */
+const newId = () => `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 // Singleton reactive state – shared across all usages of this composable
 const config = ref<AppConfig>(loadFromStorage())
@@ -70,6 +77,25 @@ export function useConfig() {
 		config.value = { ...config.value, selectedTuningId: id }
 	}
 
+	/** Keep an own tuning, in the place of the one with this `id` if there is one; its id */
+	function saveTuning(own: OwnTuning, id: string = newId()): string {
+		const tuning: TuningPreset = {
+			...own,
+			id,
+			name: cleanName(own.name) || i18n.global.t('tuning.mine'),
+			strings: own.tuning.length,
+		}
+		const { customTunings } = config.value
+		const isKept = customTunings.some((t) => t.id === id)
+		config.value = {
+			...config.value,
+			customTunings: isKept
+				? customTunings.map((t) => (t.id === id ? tuning : t))
+				: [...customTunings, tuning],
+		}
+		return id
+	}
+
 	function deleteCustomTuning(id: string) {
 		config.value = {
 			...config.value,
@@ -84,6 +110,7 @@ export function useConfig() {
 		allTunings,
 		activeTuning,
 		selectTuning,
+		saveTuning,
 		deleteCustomTuning,
 	}
 }
