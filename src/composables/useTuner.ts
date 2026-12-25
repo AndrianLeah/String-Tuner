@@ -85,7 +85,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 	watch(
 		problem,
 		(now) => {
-			if (now === 'lost') stop()
+			if (now === 'lost' || now === 'silent') stop()
 		},
 		{ flush: 'sync' },
 	)
@@ -137,7 +137,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		const c = engine.counters
 		log.add(`=== TUNER SESSION STOP ===`)
 		log.add(
-			`ticks: total=${c.total} hasSignal=${c.hasSignal} octaveFolded=${c.octaveFolded} silence=${c.silence} unclear=${c.unclear} offRange=${c.offRange} ringing=${c.ringing} phantom=${c.phantom}`,
+			`ticks: total=${c.total} hasSignal=${c.hasSignal} octaveFolded=${c.octaveFolded} silence=${c.silence} unclear=${c.unclear} pulled=${c.pulled} offRange=${c.offRange} ringing=${c.ringing} phantom=${c.phantom}`,
 		)
 		log.add(
 			`tunedStrings=${[...engine.tunedStrings].join(',') || 'none'} allTuned=${engine.allTuned}`,
