@@ -3,7 +3,7 @@
  * An own tuning, string by string: a semitone at a time, or a cent at a time, with a way to hear
  * each. Nothing is lost by closing it: with changes it asks first.
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfig } from '../composables/useConfig'
 import { useReferenceTone } from '../composables/useReferenceTone'
@@ -129,6 +129,13 @@ function close() {
 	if (isChanged.value) asking.value = 'save'
 	else emit('close')
 }
+// The page itself is left: only the browser can ask
+const askTheBrowser = (event: BeforeUnloadEvent) => event.preventDefault()
+watchEffect((onCleanup) => {
+	if (!isChanged.value) return
+	window.addEventListener('beforeunload', askTheBrowser)
+	onCleanup(() => window.removeEventListener('beforeunload', askTheBrowser))
+})
 function remove() {
 	if (props.id) deleteCustomTuning(props.id)
 	emit('deleted')
@@ -145,6 +152,8 @@ async function share() {
 	noticeTimer = setTimeout(() => (notice.value = ''), NOTICE_MS)
 }
 onBeforeUnmount(() => clearTimeout(noticeTimer))
+
+defineExpose({ close })
 </script>
 
 <template>
@@ -249,7 +258,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 }
 .editor-string {
 	display: grid;
-	grid-template-columns: 14px 48px minmax(54px, 1fr) minmax(140px, 184px);
+	grid-template-columns: 14px 48px minmax(79px, 1fr) minmax(140px, 184px);
 	align-items: center;
 	gap: var(--space-2);
 	animation: string-in 200ms var(--ease-out);
@@ -314,7 +323,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 }
 
 /* The narrowest columns: the notes need the room of the frequencies */
-@media (max-width: 349px), (min-width: 640px) and (max-width: 719px) {
+@media (max-width: 359px), (min-width: 640px) and (max-width: 779px) {
 	.editor-string {
 		grid-template-columns: 14px 48px minmax(140px, 184px);
 		justify-content: space-between;

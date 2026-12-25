@@ -88,6 +88,7 @@ const pressable = computed(() => !(props.tuning.chromatic && props.listening))
 			:style="{ '--place': place }"
 			:aria-label="pressable ? key.label : undefined"
 			:aria-pressed="pressable ? key.picture !== null : undefined"
+			:aria-current="!pressable && current === key.index ? 'true' : undefined"
 			@click="pressable && emit('press', key.index)"
 		>
 			<LampFace

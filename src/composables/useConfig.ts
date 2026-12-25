@@ -1,4 +1,4 @@
-import { computed, readonly, ref, watch } from 'vue'
+import { computed, readonly, ref } from 'vue'
 import {
 	applyCapo,
 	calibrateTuning,
@@ -23,12 +23,10 @@ export interface AppConfig {
 	customTunings: TuningPreset[]
 }
 
-function loadFromStorage(): AppConfig {
+function read(saved: string | null): AppConfig {
 	try {
-		renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
-		const raw = browserStorage.get(STORAGE_KEY)
-		if (raw) {
-			const parsed = JSON.parse(raw) as Partial<AppConfig>
+		if (saved) {
+			const parsed = JSON.parse(saved) as Partial<AppConfig>
 			return {
 				selectedTuningId: parsed.selectedTuningId ?? 'std6',
 				customTunings: Array.isArray(parsed.customTunings)
@@ -46,15 +44,32 @@ function loadFromStorage(): AppConfig {
 const newId = () => `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
 // Singleton reactive state – shared across all usages of this composable
-const config = ref<AppConfig>(loadFromStorage())
+renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
+/** What the storage held when it was last read or written here */
+let known = browserStorage.get(STORAGE_KEY)
+const config = ref<AppConfig>(read(known))
 
-watch(
-	config,
-	(val) => {
-		browserStorage.set(STORAGE_KEY, JSON.stringify(val))
-	},
-	{ deep: true },
-)
+/**
+ * The app can be open twice, as when a shared tuning opens in a new tab: what the other one saved
+ * comes in here. The tuning chosen here stays, since it may be the one being tuned.
+ */
+function catchUp() {
+	const saved = browserStorage.get(STORAGE_KEY)
+	if (saved === null || saved === known) return
+	known = saved
+	const { customTunings } = read(saved)
+	if (JSON.stringify(customTunings) === JSON.stringify(config.value.customTunings)) return
+	config.value = { ...config.value, customTunings }
+}
+globalThis.addEventListener?.('storage', catchUp)
+
+function change(edit: (now: AppConfig) => AppConfig) {
+	catchUp()
+	config.value = edit(config.value)
+	browserStorage.set(STORAGE_KEY, JSON.stringify(config.value))
+	// Read back, because it may not have been written
+	known = browserStorage.get(STORAGE_KEY)
+}
 
 export function useConfig() {
 	const { settings } = useSettings()
@@ -81,7 +96,7 @@ export function useConfig() {
 	)
 
 	function selectTuning(id: string) {
-		config.value = { ...config.value, selectedTuningId: id }
+		change((now) => ({ ...now, selectedTuningId: id }))
 	}
 
 	/** Keep an own tuning, in the place of the one with this `id` if there is one; its id */
@@ -92,24 +107,20 @@ export function useConfig() {
 			name: cleanName(own.name) || i18n.global.t('tuning.mine'),
 			strings: own.tuning.length,
 		}
-		const { customTunings } = config.value
-		const isKept = customTunings.some((t) => t.id === id)
-		config.value = {
-			...config.value,
-			customTunings: isKept
-				? customTunings.map((t) => (t.id === id ? tuning : t))
-				: [...customTunings, tuning],
-		}
+		change((now) => ({
+			...now,
+			customTunings: now.customTunings.some((t) => t.id === id)
+				? now.customTunings.map((t) => (t.id === id ? tuning : t))
+				: [...now.customTunings, tuning],
+		}))
 		return id
 	}
 
 	function deleteCustomTuning(id: string) {
-		config.value = {
-			...config.value,
-			customTunings: config.value.customTunings.filter((t) => t.id !== id),
-			selectedTuningId:
-				config.value.selectedTuningId === id ? 'std6' : config.value.selectedTuningId,
-		}
+		change((now) => ({
+			customTunings: now.customTunings.filter((t) => t.id !== id),
+			selectedTuningId: now.selectedTuningId === id ? 'std6' : now.selectedTuningId,
+		}))
 	}
 
 	return {

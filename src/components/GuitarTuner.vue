@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The main screen: the lamp panel, what to do, the strings, and the bar with the three keys. */
 import { Capacitor } from '@capacitor/core'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfig } from '../composables/useConfig'
 import { useReferenceTone } from '../composables/useReferenceTone'
@@ -33,8 +33,6 @@ const tone = useReferenceTone()
 
 const tuningsOpen = ref(false)
 const settingsOpen = ref(false)
-/** What the editor is open on; without an id it is a new tuning */
-const editing = shallowRef<{ draft: OwnTuning; id?: string } | null>(null)
 
 // ── Start and Stop ──────────────────────────────────────────────────────────
 /** Once allowed, the microphone opens faster than this: a longer wait is the device asking */
@@ -54,6 +52,8 @@ async function toggle() {
 		clearTimeout(askingTimer)
 		starting.value = asking.value = false
 	}
+	// The editor was opened while the device was asking
+	if (editing.value) tuner.stop()
 }
 const startLabel = computed(() => {
 	if (starting.value) return t('tuner.starting')
@@ -71,25 +71,57 @@ function onString(index: number) {
 }
 watch(activeTuning, () => void tone.stop())
 
+// ── The editor ──────────────────────────────────────────────────────────────
+/** What the editor is open on; without an id it is a new tuning */
+interface Editing {
+	draft: OwnTuning
+	id?: string
+	/** Each opening is an editor of its own */
+	key: number
+}
+const editing = shallowRef<Editing | null>(null)
+/** A tuning from a link, waiting for the open editor to close */
+const waiting = shallowRef<OwnTuning | null>(null)
+const editor = useTemplateRef<InstanceType<typeof TuningEditor>>('editor')
+let editors = 0
+
+/** The editor plays its strings: the microphone must not hear them, nor two sound at once */
+function edit(draft: OwnTuning, id?: string) {
+	if (isListening.value) tuner.stop()
+	void tone.stop()
+	editing.value = { draft, id, key: editors++ }
+}
+function onEditorClosed() {
+	const draft = waiting.value
+	waiting.value = null
+	if (draft) edit(draft)
+	else editing.value = null
+}
 /** A new tuning is made to be used; one changed from the list goes back to it */
 function onSaved(id: string) {
 	if (editing.value?.id === undefined) {
 		selectTuning(id)
 		tuningsOpen.value = false
 	}
-	editing.value = null
+	onEditorClosed()
 }
 
-/** A tuning someone shared, in the address: the editor opens on it, and the address is cleaned */
+/**
+ * A tuning someone shared, in the address: the editor opens on it, and the address is cleaned. An
+ * editor already open closes first, in its own way: with changes it asks.
+ */
 function openShared() {
 	if (!location.hash.startsWith(TUNING_HASH)) return
 	const draft = decodeTuning(location.hash.slice(TUNING_HASH.length))
 	history.replaceState(history.state, '', location.pathname + location.search)
 	if (!draft) return
-	if (isListening.value) tuner.stop()
-	void tone.stop()
+	if (editing.value) {
+		waiting.value = draft
+		editor.value?.close()
+		return
+	}
 	tuningsOpen.value = settingsOpen.value = false
-	editing.value = { draft }
+	edit(draft)
 }
 openShared()
 window.addEventListener('hashchange', openShared)
@@ -242,11 +274,7 @@ const tuningName = computed(() => {
 
 	<Teleport to="body">
 		<Transition name="ui-sheet">
-			<TuningSelector
-				v-if="tuningsOpen"
-				@close="tuningsOpen = false"
-				@edit="(draft, id) => (editing = { draft, id })"
-			/>
+			<TuningSelector v-if="tuningsOpen" @close="tuningsOpen = false" @edit="edit" />
 		</Transition>
 		<Transition name="ui-sheet">
 			<SettingsMenu v-if="settingsOpen" @close="settingsOpen = false" />
@@ -256,10 +284,12 @@ const tuningName = computed(() => {
 			<TuningEditor
 				v-if="editing"
 				:id="editing.id"
+				ref="editor"
+				:key="editing.key"
 				:draft="editing.draft"
 				@saved="onSaved"
-				@deleted="editing = null"
-				@close="editing = null"
+				@deleted="onEditorClosed"
+				@close="onEditorClosed"
 			/>
 		</Transition>
 	</Teleport>

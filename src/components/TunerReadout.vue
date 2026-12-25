@@ -29,8 +29,9 @@ const room = computed(() => {
 })
 
 const said = computed(() => {
-	const { title, body, detail } = props.reading
-	return [title, body ?? detail].filter(Boolean).join('. ')
+	const { title, body, detail, note } = props.reading
+	const words = note ? [note, title] : [title, body ?? detail]
+	return words.filter(Boolean).join('. ')
 })
 </script>
 

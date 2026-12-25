@@ -107,6 +107,45 @@ describe('a config saved under the old key', () => {
 	})
 })
 
+describe('the app open twice', () => {
+	const other = { ...preset('std6'), id: 'own-other', name: 'From a friend' }
+	const KEY = 'string-tuner-config'
+	const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{}')
+	/** The other copy saves a tuning */
+	const saveInTheOther = () =>
+		localStorage.setItem(
+			KEY,
+			JSON.stringify({ selectedTuningId: 'own-other', customTunings: [other] }),
+		)
+
+	it('a tuning saved in the other is not erased by a change here', async () => {
+		const { selectTuning, ownTunings } = useConfig()
+		selectTuning('std6')
+		await nextTick()
+		saveInTheOther()
+		selectTuning('dropd')
+		await nextTick()
+		expect(stored().customTunings).toMatchObject([{ name: 'From a friend' }])
+		expect(stored().selectedTuningId).toBe('dropd')
+		expect(ownTunings.value).toHaveLength(1)
+	})
+
+	it('it is in the list here at once, and what is being tuned here stays', async () => {
+		const { selectTuning, ownTunings, activeTuning, deleteCustomTuning } = useConfig()
+		for (const { id } of ownTunings.value) deleteCustomTuning(id)
+		selectTuning('dropd')
+		await nextTick()
+		const tunings = watchTunings()
+		saveInTheOther()
+		window.dispatchEvent(new StorageEvent('storage', { key: KEY }))
+		await nextTick()
+		expect(ownTunings.value.map((t) => t.name)).toEqual(['From a friend'])
+		expect(activeTuning.value.id).toBe('dropd')
+		expect(tunings).not.toHaveBeenCalled()
+		deleteCustomTuning('own-other')
+	})
+})
+
 describe('own tunings', () => {
 	const mine = { name: 'Mine', category: 'bass' as const, tuning: [stringAt(28, 4), stringAt(33)] }
 	/** The app as it starts with this in the storage */

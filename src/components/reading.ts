@@ -46,6 +46,8 @@ export interface Reading {
 	body?: string
 	/** The string, or what else can be done */
 	detail: string
+	/** The note, for who cannot see the panel; a string has its number instead */
+	note?: string
 	tone: 'ink' | 'off' | 'ok'
 	arrow?: 'up' | 'down'
 	cents?: string
@@ -105,6 +107,7 @@ export function readingOf(moment: Moment, t: Translate, locale: string): Reading
 		detail: tuning.chromatic
 			? t('tuner.nearest')
 			: t(isLocked ? 'tuner.stringLocked' : 'tuner.string', string),
+		note: tuning.chromatic ? string.note + tuning.tuning[index].octave : undefined,
 		tone: hint === 'in-range' ? 'ok' : 'off',
 		arrow: hint === 'too-low' ? 'up' : hint === 'too-high' ? 'down' : undefined,
 		cents: sign + number(Math.abs(rounded), digits, locale),

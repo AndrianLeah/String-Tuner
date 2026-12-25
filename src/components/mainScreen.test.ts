@@ -193,7 +193,66 @@ describe('while listening', () => {
 	})
 })
 
+describe('the editor plays its strings, so the microphone is closed', () => {
+	async function openEditor(wrapper: ReturnType<typeof open>['wrapper']) {
+		await wrapper.find('.tuning-button').trigger('click')
+		const press = async (name: string) => {
+			const buttons = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')]
+			buttons.find((b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === name)?.click()
+			await nextTick()
+		}
+		await press('New')
+		return press
+	}
+	const sounding = () => audio.tones.filter((tone) => tone.playing).length
+
+	it('opened while tuning, it stops the tuner', async () => {
+		const { wrapper, start, main } = open()
+		await start()
+		await openEditor(wrapper)
+		expect(main().text()).toBe('Start')
+	})
+
+	it('opened while the device is still asking, the microphone closes as soon as it opens', async () => {
+		let allow = () => {}
+		const { getUserMedia } = navigator.mediaDevices
+		navigator.mediaDevices.getUserMedia = async (wanted) => {
+			await new Promise<void>((ok) => (allow = ok))
+			return getUserMedia.call(navigator.mediaDevices, wanted)
+		}
+		const { wrapper, start, main, run } = open()
+		await start()
+		await openEditor(wrapper)
+		allow()
+		await run(100)
+		expect(main().text()).toBe('Start')
+	})
+
+	it('a string of the main screen stops, so that there is one at a time', async () => {
+		const { wrapper, key } = open()
+		await key(5).trigger('click')
+		const press = await openEditor(wrapper)
+		expect(sounding()).toBe(0)
+		await press('Hear string 6')
+		expect(sounding()).toBe(1)
+	})
+})
+
 describe('what a screen reader hears', () => {
+	it('in chromatic, which note it is, and each new one', async () => {
+		selectTuning('chromatic')
+		const { wrapper, start, run } = open()
+		await start()
+		const said = () => wrapper.find('.readout__said').text()
+		instrument.pluck(146.832 * 2 ** (-20 / 1200))
+		await run(900)
+		expect(said()).toBe('D3. Tune up')
+		expect(wrapper.find('.string-key[aria-current=true]').text()).toBe('D')
+		instrument.pluck(195.998 * 2 ** (-20 / 1200))
+		await run(1200)
+		expect(said()).toBe('G3. Tune up')
+	})
+
 	it('the string and the advice once each, not every cent', async () => {
 		const { start, pluck, run, wrapper } = open()
 		const said: string[] = []

@@ -186,6 +186,23 @@ describe('closing', () => {
 	})
 })
 
+it('leaving the page with changes asks too; without, it does not', async () => {
+	const leave = () => {
+		const event = new Event('beforeunload', { cancelable: true })
+		window.dispatchEvent(event)
+		return event.defaultPrevented
+	}
+	const { step, wrapper } = open()
+	expect(leave()).toBe(false)
+	await step(0, 1)
+	expect(leave()).toBe(true)
+	await step(0, -1)
+	expect(leave()).toBe(false)
+	await step(0, 1)
+	wrapper.unmount()
+	expect(leave()).toBe(false)
+})
+
 describe('deleting', () => {
 	it('asks first; Keep keeps', async () => {
 		const id = saveTuning(MINE)
@@ -266,5 +283,59 @@ describe('sharing', () => {
 		await nextTick()
 		expect(activeTuning.value.name).toBe('My way')
 		expect(wrapper.find('.tuning-button').text()).toBe('My way')
+	})
+
+	describe('a second link while the editor is open', () => {
+		const SECOND: OwnTuning = {
+			name: 'Second',
+			category: 'bass',
+			tuning: [stringAt(28), stringAt(33)],
+		}
+		async function follow(tuning: OwnTuning) {
+			history.replaceState(null, '', `#tuning=${encodeTuning(tuning)}`)
+			window.dispatchEvent(new Event('hashchange'))
+			await nextTick()
+			await nextTick()
+		}
+		const button = (text: string) =>
+			[...document.querySelectorAll<HTMLElement>('[role=dialog] button, [role=alertdialog] button')]
+				.reverse()
+				.find((b) => b.textContent?.trim() === text)
+		const fields = () => [...document.querySelectorAll<HTMLInputElement>('.tuning-editor input')]
+		/** What the editor on the screen is about */
+		const shown = () => fields().at(-1)?.value
+		const strings = () => document.querySelectorAll('.tuning-editor .editor-string').length
+
+		it('is shown in place of the first', async () => {
+			await screen()
+			await follow(MINE)
+			await follow(SECOND)
+			expect(shown()).toBe('Second')
+			expect(strings()).toBe(2)
+			button('Save')?.click()
+			await nextTick()
+			expect(saved()).toMatchObject({ name: 'Second', category: 'bass', strings: 2 })
+		})
+
+		it('waits for the answer when there are changes: discard them, or save them first', async () => {
+			for (const answer of ['Discard', 'Save']) {
+				const { wrapper } = await screen()
+				await follow(MINE)
+				fields()[0].value = 'Changed'
+				fields()[0].dispatchEvent(new Event('input'))
+				await nextTick()
+				await follow(SECOND)
+				expect(document.querySelector('[role=alertdialog]')?.textContent).toContain('“Changed”')
+				expect(shown()).toBe('Changed')
+				button(answer)?.click()
+				await nextTick()
+				await nextTick()
+				expect(shown()).toBe('Second')
+				expect(config.value.customTunings.map((t) => t.name)).toEqual(
+					answer === 'Save' ? ['Changed'] : [],
+				)
+				wrapper.unmount()
+			}
+		})
 	})
 })
