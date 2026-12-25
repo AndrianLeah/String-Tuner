@@ -263,11 +263,21 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
 	color: var(--text-secondary);
 	font: var(--type-label);
 }
+/* Whole or not at all: without room it falls to a second line, which is hidden */
 .editor-string__hertz {
+	display: flex;
+	flex-wrap: wrap;
+	height: 1lh;
+	overflow: hidden;
 	color: var(--text-secondary);
 	font: var(--type-small);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+.editor-string__hertz::before {
+	content: '';
+	width: 1px;
+	height: 1lh;
 }
 
 .editor-foot {

@@ -77,6 +77,8 @@ const said = computed(() => {
 	min-height: 40px;
 	font: var(--type-words);
 	letter-spacing: -0.4px;
+	/* Large already: it stays as fitted when the phone's own text size is larger */
+	text-size-adjust: none;
 }
 .readout__title {
 	display: flex;

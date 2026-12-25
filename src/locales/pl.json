@@ -27,7 +27,7 @@
 	},
 	"tuning": {
 		"mine": "Mój strój",
-		"chromatic": "Chromatyczny",
+		"chromatic": "Chromatyka",
 		"strings": "{n} struna | {n} struny | {n} strun"
 	},
 	"mic": {

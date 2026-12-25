@@ -68,16 +68,18 @@ const onKeydown = useModal(useTemplateRef<HTMLElement>('panel'), () => emit('clo
 header {
 	flex: none;
 	display: grid;
-	grid-template: 'title keys' auto 'toolbar toolbar' auto / minmax(min-content, 1fr) auto;
+	grid-template: 'title keys' auto 'toolbar toolbar' auto / 1fr auto;
 	align-items: center;
 	gap: var(--space-4) var(--space-3);
 	padding: var(--space-5) 0 var(--space-4);
 }
 h2 {
 	grid-area: title;
-	min-width: 0;
+	/* Its longest word is never under the keys */
+	min-width: min-content;
 	font: var(--type-title);
 	letter-spacing: -0.3px;
+	text-size-adjust: none;
 }
 .ui-sheet__keys {
 	grid-area: keys;

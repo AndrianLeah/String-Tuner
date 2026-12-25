@@ -131,6 +131,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 .is-crowded .ui-segment {
 	padding: 0 1px;
 	font-size: min(16px, 3.9vw);
+	text-size-adjust: none;
 }
 .has-pictures .ui-segment {
 	gap: 6px;

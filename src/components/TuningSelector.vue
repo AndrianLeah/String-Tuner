@@ -190,6 +190,7 @@ function create() {
 	min-width: var(--size-key);
 	overflow: hidden;
 	line-height: var(--size-key);
+	text-size-adjust: none;
 }
 .new-tuning :deep(.ui-mark) {
 	height: var(--size-key);
@@ -204,6 +205,7 @@ function create() {
 .tuning-list {
 	position: relative;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 4px var(--space-4);
 }
 h3 {

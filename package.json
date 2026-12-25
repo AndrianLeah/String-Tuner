@@ -9,6 +9,7 @@
 		"preview": "vite preview",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"size": "node scripts/size.mjs",
 		"lint": "eslint .",
 		"format": "prettier --write \"{src,lab,scripts}/**/*.{ts,vue,css,json}\" \"*.{ts,json}\""
 	},

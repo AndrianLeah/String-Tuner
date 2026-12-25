@@ -2,7 +2,7 @@
 
 ## The next look: the lamp panel
 
-`string-tuner.figcraft` holds the look that will replace Liquid Glass: a panel of small lamps shows the note and the pitch, like a stage pedal. The reasons, the behaviour and the texts are in the [design document](../docs/superpowers/specs/2026-12-25-lamp-panel-first-version-design.md).
+`string-tuner.figcraft` holds the look of the app: a panel of small lamps shows the note and the pitch, like a stage pedal. The reasons, the behaviour and the texts are in the [design document](../docs/superpowers/specs/2026-12-25-lamp-panel-first-version-design.md).
 
 - **Pages:** Foundations, Components, Screens · Dark, Screens · Light, States.
 - **Themes:** the light screens are the dark ones with the Theme variables switched.
@@ -11,13 +11,11 @@
 - **App icon:** `app-icon.vectorcraft`, three artboards: app, Android, browser tab. `python appicon.py` draws it again and `python appicon_files.py` makes every icon and splash screen of the app from it, with VectorCraft installed.
 - **Animations:** `python motion.py` writes `build/motion.html`, a page that plays the interface with simulated strings. Its source is `motion.src.html`.
 
-The app still uses the look below until the new one is built.
-
 ---
 
-# "Liquid Glass" mockup (v2), the look in the app today
+# "Liquid Glass" mockup (v2), the look before
 
-A *liquid glass* redesign of the interface: a **playful** tone, glass used **with restraint**, rules taken from Apple's Human Interface Guidelines. The app implements it as a design system in [`src/ui`](../src/ui/README.md).
+A *liquid glass* redesign of the interface: a **playful** tone, glass used **with restraint**, rules taken from Apple's Human Interface Guidelines. The app had it until December 2026; it is kept as a record.
 
 | File | Contents | In Git |
 | --- | --- | --- |
@@ -28,8 +26,6 @@ A *liquid glass* redesign of the interface: a **playful** tone, glass used **wit
 | `png/` (the rest) | One PNG per screen (phones at 2×, tablet and desktop at 1×) | No: export them again from the FigCraft file |
 
 To open it: FigCraft → *Open* → `mockup/string-tuner-liquid-glass.figcraft`. After a clone, run `git lfs install` and `git lfs pull` to get the real files instead of the pointers.
-
-**From design to code.** If a colour, a spacing or a radius changes in the FigCraft file, export the variables to `tokens/` again and copy the value into `src/ui/styles/tokens.css`. The app's background is `src/assets/background/resonance-*.avif` (with a `.jpg` fallback), made from the PNGs in `background/` at 1600 px.
 
 ---
 

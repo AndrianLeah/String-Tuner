@@ -306,6 +306,8 @@ const tuningName = computed(() => {
 	align-items: center;
 	gap: var(--space-2);
 	padding: var(--space-5) var(--side) 0;
+	/* No room for larger words: the phone's own text size changes the rest */
+	text-size-adjust: none;
 }
 .tuner__settings {
 	justify-self: end;
@@ -365,6 +367,13 @@ const tuningName = computed(() => {
 	.tuning-button {
 		gap: 2px;
 		font: var(--type-small);
+	}
+	.tuning-button__name {
+		max-width: 88px;
+	}
+	/* Six keys as wide as a finger */
+	.string-keys:not(:has(:nth-child(7))) {
+		margin-inline: -4px;
 	}
 }
 

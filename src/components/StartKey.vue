@@ -36,7 +36,8 @@ const face = useTemplateRef('face')
 	display: grid;
 	place-items: center;
 	min-width: 120px;
-	height: var(--size-main);
+	/* As high as its words, when the phone's own text size makes them two large lines */
+	min-height: var(--size-main);
 	padding: 0 var(--space-5);
 	overflow: hidden;
 	border: none;
@@ -57,6 +58,7 @@ const face = useTemplateRef('face')
 }
 .start-key.is-stop {
 	min-width: var(--size-main);
+	height: var(--size-main);
 	padding: 0;
 	background: var(--surface-control);
 	transition-timing-function: var(--ease-out);
