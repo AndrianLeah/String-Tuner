@@ -2,9 +2,7 @@
  * useAudioCapture — owns the Web Audio API lifecycle.
  *
  * Responsibilities:
- *   - Request the microphone, with the browser's voice processing (echo cancellation, noise
- *     suppression, automatic gain) turned off: tuned for speech, it fades out a sustained note
- *     as if it were noise and keeps changing the level
+ *   - Request the microphone, without the browser's voice processing (src/tuner/micConstraints.ts)
  *   - Create/destroy AudioContext, AnalyserNode, MediaStreamSource
  *   - Run the requestAnimationFrame tick loop at ~60fps
  *   - Low-pass the sound around the string (src/tuner/filter.ts), gate silence against the
@@ -25,6 +23,7 @@ import {
 	type AnalysisPlan,
 } from '../tuner/detector'
 import { FILTER_WARM_UP, lowPass } from '../tuner/filter'
+import { MIC_CONSTRAINTS } from '../tuner/micConstraints'
 import { createPluckFinder, type PitchRange, type PluckFinder } from '../tuner/pluck'
 
 /**
@@ -187,15 +186,7 @@ export function useAudioCapture() {
 			// as a user gesture: Safari keeps an AudioContext created later suspended.
 			const ctx = new AudioContext({ latencyHint: 'interactive' })
 			audioCtx = ctx
-			stream = await navigator.mediaDevices.getUserMedia({
-				audio: {
-					echoCancellation: false,
-					noiseSuppression: false,
-					autoGainControl: false,
-					channelCount: 1,
-				},
-				video: false,
-			})
+			stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
 			if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 
 			analyser = ctx.createAnalyser()
