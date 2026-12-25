@@ -52,14 +52,63 @@ def solid(cells, least=20):
     return keep
 MIC = solid(_mic - stroke([(7, 5), (30, 34)], 2.7))
 FORK = (box(11, 1, 25, 22, (0, 0, 4, 4)) - box(15, 1, 21, 18, (0, 0, 2, 2))) | box(16, 22, 20, 34, (0, 0, 1, 1))
+# Small letters, 11 x 15, for the strobe and the graph
+SMALL = {
+    'A': box(0, 0, 10, 14, (3, 3, 0, 0)) - box(3, 3, 7, 6, (1, 1, 0, 0)) - box(3, 10, 7, 14),
+    'B': box(0, 0, 10, 14, (0, 3, 3, 0)) - box(3, 3, 7, 5, (0, 1, 1, 0)) - box(3, 9, 7, 11, (0, 1, 1, 0)) - {(10, 7)},
+    'C': box(0, 0, 10, 14, (3, 3, 3, 3)) - box(3, 3, 7, 11, (1, 1, 1, 1)) - box(8, 5, 10, 9),
+    'D': box(0, 0, 10, 14, (0, 3, 3, 0)) - box(3, 3, 7, 11, (0, 1, 1, 0)),
+    'E': box(0, 0, 9, 14) - box(3, 3, 10, 5) - box(3, 9, 10, 11) - box(8, 6, 10, 8),
+    'F': box(0, 0, 9, 14) - box(3, 3, 10, 5) - box(3, 9, 10, 14) - box(8, 6, 10, 8),
+    'G': (box(0, 0, 10, 14, (3, 3, 3, 3)) - box(3, 3, 7, 11, (1, 1, 1, 1)) - box(8, 5, 10, 6)) | box(6, 7, 10, 9),
+}
+# Letters for Do Re Mi Fa Sol La Si: 29 tall, small letters 20, stroke 4
+WORD = {
+    'D': box(0, 0, 11, 28, (0, 4, 4, 0)) - box(4, 4, 7, 24, (0, 1, 1, 0)),
+    'R': box(0, 0, 10, 28, (0, 4, 0, 0)) - box(4, 4, 6, 11) - box(4, 16, 6, 28) - {(10, 13), (10, 14), (9, 13), (9, 14)},
+    'M': box(0, 0, 3, 28) | box(11, 0, 14, 28) | {(x, y) for x in range(3, 12) for y in range(29) if 0 <= y-(4-abs(x-7))*3+1 <= 7},
+    'F': box(0, 0, 10, 28) - box(4, 4, 10, 11) - box(4, 16, 10, 28) - box(9, 12, 10, 15),
+    'S': box(0, 0, 10, 28, (4, 4, 4, 4)) - box(4, 4, 6, 12) - box(7, 9, 10, 12) - box(4, 17, 6, 24) - box(0, 17, 3, 20) - {(10, 13), (0, 16)},
+    'L': box(0, 0, 10, 28) - box(4, 0, 10, 24),
+    'o': box(0, 9, 9, 28, (3, 3, 3, 3)) - box(4, 13, 5, 24), 'a': box(0, 9, 9, 28, (3, 0, 0, 3)) - box(4, 13, 5, 24),
+    'e': box(0, 9, 9, 28, (3, 3, 3, 3)) - box(4, 13, 5, 16) - box(4, 20, 5, 24) - box(6, 20, 9, 22), 'i': box(0, 9, 3, 28) | box(0, 1, 3, 4), 'l': box(0, 0, 2, 28),
+}
+def word(name):
+    """The lamps of Do, Re, Mi..., two lamps between letters"""
+    o, x = set(), 0
+    for ch in name: g = WORD[ch]; o |= {(x+a, b+2) for a, b in g}; x += max(a for a, b in g)+3
+    return {(a+(28-x+3)//2, b) for a, b in o}
 curve = lambda c: math.copysign(min(1, abs(c)/50)**.8, c)
-def panel(note=None, sharp=False, octave=None, cents=None, hold=0, ok=False, phase=0, level=None, wipe=1, ripple=None, clarity=1, flat=False, icon=None, rest=False):
-    """{(col, row): (tone, brightness)}; tone is ink, off or ok"""
+def panel(note=None, sharp=False, octave=None, cents=None, hold=0, ok=False, phase=0, level=None, wipe=1, ripple=None, clarity=1, flat=False, icon=None, rest=False, name=None, tone_wave=False, view='needle', trace=()):
+    """{(col, row): (tone, brightness)}; tone is ink, off or ok. name: Do, Re... instead of the letter; trace: the last cents, oldest first"""
     p = {}; mid = N//2; top = 2; band = top+GH+4; tone = 'ok' if ok else 'ink'
     def put(c, r, t, b):
         if 0 <= c < N and 0 <= r < ROWS and b > p.get((c, r), ('', 0))[1]: p[c, r] = (t, min(1, b))
+    if view != 'needle':
+        x0 = 9; cells = [(x+x0, y+top, 1) for x, y in SMALL[note]]
+        if sharp or flat: cells += [(x+x0+12, y+top, 1) for x, y in (SHARP if sharp else FLAT)]
+        cells += [(x+x0+(21 if sharp or flat else 13), y+top+5, .55) for x, y in DIGIT[octave]]
+        for x, y, b in cells: put(x, y, tone, b)
+        if view == 'strobe':                    # three rows of stripes: still when in tune, drifting right when high, left when low
+            for i, period in enumerate((18, 9, 4.5)):
+                for c in range(N):
+                    v = max(0, min(1, .5+1.1*math.cos(2*math.pi*((c-mid)/period-phase*2**i))))
+                    t = 'off' if not ok else 'ok' if abs(c-mid) <= hold*(mid+1) else 'ink'
+                    for r in range(8):
+                        if v > .06: put(c, 20+i*10+r, t, v)
+        else:                                   # the last seconds: above the line is high, below is low
+            for c in range(0, N, 2): put(c, 34, 'ink', .35)
+            n = len(trace)
+            for i, v in enumerate(trace):
+                c = N-3-(n-1-i); y = 34-curve(v)*13; last = i == n-1; t = 'ok' if abs(v) <= 3 else 'off'
+                y1 = 34-curve(trace[i-1])*13 if i else y
+                for r in range(20, 48):
+                    d = max(min(y, y1)-r, r-max(y, y1), 0); b = max(0, min(1, 1.5-d))*(.45+.55*i/max(1, n-1))
+                    if b > .06: put(c, r, t, b)
+                if last: [put(c+a, round(y)+b, t, 1) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+        return p
     if note:
-        cells = [(x+8, y+top) for x, y in GLYPH[note]]
+        cells = [(x+8, y+top) for x, y in GLYPH[note]] if not name else [(x, y+top) for x, y in word(name)]
         if sharp: cells += [(x+30, y+top) for x, y in SHARP]
         if flat: cells += [(x+31, y+top) for x, y in FLAT]
         low = {(x+31, y+top+GH-10) for x, y in DIGIT[octave]} if octave else set()
@@ -78,7 +127,13 @@ def panel(note=None, sharp=False, octave=None, cents=None, hold=0, ok=False, pha
             if (c-mid) % 2: continue
             h = level*8*math.exp(-((c-mid)/8)**2)*(.6+.4*math.sin(c*.9+phase*2.1)*math.cos(c*.37-phase*1.3))
             for r in range(-9, 10): put(c, top+GH//2+r, 'ink', max(0, min(1, h-abs(r)+.6)))
-    for c in () if icon == 'mic' else (mid-1, mid, mid+1):   # where the pitch has to arrive
+    if tone_wave:                               # the app is playing the note
+        for c in range(N):
+            y = 4+3.4*math.sin(2*math.pi*(c/12.3-phase))
+            for r in range(9):
+                v = 1.35-abs(r-y)*.85
+                if v > .1: put(c, band+r, 'ink', v)
+    for c in () if icon == 'mic' or tone_wave else (mid-1, mid, mid+1):   # where the pitch has to arrive
         for r in (0, 8): put(c, band+r, 'ink', 1 if note or icon else .35)
     if cents is not None:
         pos = mid+curve(cents)*mid if not ok else mid+max(-1, min(1, curve(cents)*mid))

@@ -1,6 +1,6 @@
 # String Tuner, first competitive version: design
 
-2026-12-25. Status: **waiting for Andrian's approval**. No app code has changed.
+2026-12-25. Status: **waiting for Andrian's approval**. Andrian likes the look; this version adds the features they asked for. No app code has changed.
 
 Drawings: [`mockup/string-tuner.figcraft`](../../../mockup/string-tuner.figcraft) (pages: Foundations, Components, Screens · Dark, Screens · Light, States).
 
@@ -12,23 +12,30 @@ What the comparison found:
 
 - **The weak point.** The app waits for one string and reads any note within a fifth as that string. Pluck the wrong one and it gives wrong advice, in 17 of 30 cases on a standard guitar. Following it can snap a string.
 - **The opening.** We found no independent accuracy test of any phone tuner. Publishing ours would stand out.
+- **What others charge for.** Own tunings, a wider A4, a strobe and fine adjustment per string are paid, or need a sign-up, in at least one of GuitarTuna, Fender Tune and iStroboSoft. Here they are free.
+
+Andrian then asked for more than today's features: own tunings and "other things premium tuners have".
+
+A test on the virtual guitar found a second weak point: **the green light can be wrong.** A hard pluck starts sharp and falls. In all 5 test cases a string that settles 5 or 8 cents flat was confirmed while it was still falling. How far a real string falls was assumed, not measured.
 
 ## Goals
 
 1. Pluck any string, in any order: the app knows which one it is. Tap a string to lock it.
 2. It opens offline, keeps the screen on while listening, and explains every microphone problem in the user's language.
 3. Its accuracy is measured on real sounds and published, good or bad.
-4. A chromatic mode: any note, any instrument.
-5. One look built for tuning: readable at arm's length, controls near the thumb.
+4. A chromatic mode.
+5. Own tunings, down to the cent, and the tools paid tuners have: reference tones, strobe, graph, tolerance, wide A4, capo.
+6. A string is confirmed only once its pitch has settled.
+7. One look built for tuning: readable at arm's length, controls near the thumb.
 
-**Not in this version:** creating tunings, reference tones, strobe view, more instruments, A4 outside 436–445 Hz, the Android release.
+**Not in this version:** new instruments (see the rule below), 12-string guitar, historical temperaments, metronome, chords, the Android release.
 
 **Never:** ads, accounts, tracking, sound leaving the device, a paid feature.
 
 ## What stays as it is
 
-- The pitch engine and its limits: in tune within ±3 cents, out again past ±4, and the hold time of each instrument (0.6 to 1.2 s).
-- The 31 tunings, saved custom tunings (listed, with delete), search, three languages, A4 436–445 Hz.
+- How the pitch is measured, and the hold time of each instrument (0.6 to 1.2 s). ±3 cents stays the normal tolerance, out again past ±4.
+- The four instruments, the 31 tunings, the custom tunings already saved, search, three languages.
 - The first launch follows the device's light or dark theme; Settings changes it.
 - When every string is tuned, the message shows for 2 seconds and the app stops by itself.
 - Storage keys and formats: nobody loses their settings.
@@ -45,13 +52,54 @@ What the comparison found:
 - **Tap a string** to lock it: a lock replaces its lamp, and only that string is read until it is tapped again or another one is tapped. Confirming it does not unlock it.
 - Changing the tuning, or stopping, removes the lock.
 
+### When a string counts as in tune
+
+- It must stay within the tolerance for the hold time, **and its pitch must have stopped falling**. While it still falls, the needle moves as usual but the green does not fill.
+- The rule looks at the sound, not at the instrument's name, so it also covers own tunings and lower tunings. Its limits are set on recordings of Andrian's guitar, not guessed.
+
+### Own tunings
+
+- **New** in the tunings list opens the editor with a copy of the tuning in use. The pencil on an own tuning opens it again.
+- **Notes:** − and + move a string by a semitone. **Fine, in cents:** the same buttons move it by 1 cent, up to ±50. The speaker plays the string.
+- From 1 to 8 strings. A string added goes on the thick side, a fourth below the last one.
+- The tuning belongs to the instrument tab it was made in, and takes its hold time.
+- An empty name becomes "My tuning". Closing with changes asks to save or discard. Deleting asks first; today it does not.
+- **Share** sends a link that holds the tuning itself: nothing is stored anywhere. Opening it shows the editor, filled in, ready to save. A broken link opens the app as usual.
+- Own tunings come first in the list, with their own heading. With none, there are no headings.
+
+### Hearing a note
+
+- Before Start, tapping a string plays it, and tapping it again stops it. It also stops by itself after 20 seconds, and when Start is pressed. While listening, tapping locks, so the app never hears itself.
+- The sound has overtones, so that a phone's small speaker can play a low E.
+
+### Three views of the panel
+
+- **Needle**, **Strobe** and **Graph**, chosen in Settings or by tapping the panel.
+- **Strobe:** three rows of stripes drift left when the string is low and right when it is high, and stand still when it is in tune. While the note holds, green spreads from the centre.
+- **Graph:** the last 4 seconds. Above the line is high, below is low.
+- Strobe and Graph show tenths of a cent.
+
+### Settings for tuning
+
+- **In tune within** ±1, ±3 or ±5 cents. ±1 stays only if real recordings show it can be reached and held.
+- **Reference pitch** A4 from 400 to 480 Hz (436–445 today). Holding − or + runs faster.
+- **Capo** from 1 to 12: every string moves up by that many semitones, and the tuning's name on the main screen says "capo 2", so it is not forgotten.
+- **Note names:** C D E or Do Re Mi, on the panel, the strings and the lists.
+- **Vibrate when in tune:** where the device can vibrate; elsewhere the row is not shown.
+
 ### Chromatic mode
 
-- The first row of the tunings list, for every instrument. It is remembered like any tuning.
+- The first of the ready-made tunings, in every tab. It is remembered like any tuning.
 - It shows the nearest of the 12 notes, with sharps, from the A4 in Settings.
-- The five keys show the nearest note and its neighbours. They are not buttons: there is nothing to lock.
+- The five keys show the nearest note and its neighbours. Before Start they play the note. While listening they are not buttons: there is nothing to lock.
 - Holding a note confirms it. There is no "all in tune".
 - Range: at least from B0 (31 Hz) to E6 (1319 Hz).
+
+### Which instruments
+
+- Guitar, ukulele, bass and violin, as today. **An instrument is added only after it passes the tests on real recordings.** Attack and decay differ between instruments, and Andrian only has an acoustic guitar to test with.
+- What the test on the virtual guitar showed: the pitch was read within a cent with sounds that die in 0.1 s to 3 s, with a very weak fundamental, and with the guitar tuned down to F♯1. A sound that dies in 0.2 s or less was read correctly but never confirmed: too short to hold. Two strings per note that differ (12 strings, mandolin) are read in the middle.
+- So Chromatic says "Any note", not "any instrument".
 
 ### Microphone problems
 
@@ -86,7 +134,9 @@ Exact lamp patterns: `mockup/build/panel.py`. Colours, sizes and text styles: th
 | The string keys show the octave | The octave is on the panel |
 | Tuning and settings at the top | At the bottom, near the thumb |
 | Moves to the next string by itself | Waits for any string |
-| Tapping a string chooses it | Tapping locks it; tapping again unlocks it |
+| Tapping a string chooses it | Tapping locks it; tapping again unlocks it. Before Start it plays the note |
+| The X on an own tuning deletes it at once | A pencil opens the editor; deleting is there, and asks first |
+| Confirmed after the hold time | Confirmed after the hold time, once the pitch has settled |
 | "Permission denied", in English | A message that says what to do, translated |
 
 ### New texts
@@ -94,14 +144,27 @@ Exact lamp patterns: `mockup/build/panel.py`. Colours, sizes and text styles: th
 | English | Italian |
 |---|---|
 | Ready to tune | Pronto per accordare |
-| Guitar, 6 strings | Chitarra, 6 corde |
+| Tap a string to hear it | Tocca una corda per sentirla |
+| Playing E | Suona E |
 | Pluck a string | Pizzica una corda |
 | Any string, in any order | Una qualsiasi, in qualsiasi ordine |
 | In tune | Accordata |
 | Pluck string 4 | Pizzica la corda 4 |
 | Locked. Tap D to unlock | Bloccata. Tocca D per sbloccarla |
 | String 4, locked | Corda 4, bloccata |
-| Chromatic / Any note, any instrument | Cromatico / Qualsiasi nota, qualsiasi strumento |
+| Chromatic / Any note | Cromatico / Qualsiasi nota |
+| New / New tuning / Edit tuning | Nuova / Nuova accordatura / Modifica accordatura |
+| Your tunings / All tunings | Le tue accordature / Tutte le accordature |
+| Name / My tuning | Nome / La mia accordatura |
+| Notes / Fine, in cents | Note / Fine, in cent |
+| 6 strings / Save / Share | 6 corde / Salva / Condividi |
+| Save your changes? / You changed "Drop D, my way". / Discard | Salvare le modifiche? / Hai modificato "Drop D, my way". / Scarta |
+| Delete this tuning? / "Drop D, my way" cannot be brought back. / Keep / Delete | Eliminare questa accordatura? / "Drop D, my way" non si può recuperare. / Tieni / Elimina |
+| Panel: Needle / Strobe / Graph | Pannello: Lancetta / Strobo / Grafico |
+| In tune within | Accordata entro |
+| Capo / No capo / Capo 2 | Capotasto / Nessuno / Capotasto 2 |
+| Note names | Nomi delle note |
+| Vibrate when in tune | Vibra quando è accordata |
 | Nearest note | Nota più vicina |
 | Allow the microphone / Your device is asking for permission. The sound never leaves it. | Consenti il microfono / Il dispositivo chiede il permesso. Il suono non esce mai da qui. |
 | The microphone is blocked / Tap the icon next to the web address, allow the microphone for this site, then try again. | Il microfono è bloccato / Tocca l'icona accanto all'indirizzo, consenti il microfono per questo sito, poi riprova. |
@@ -115,11 +178,13 @@ In chromatic mode "In tune" is "Accordato" in Italian. The Chinese texts are wri
 
 ## Proving the accuracy
 
-1. **Automatic tests on real recordings.** Free sets (University of Iowa, TinySOL) shifted by known cents, run on every change. Before each download: check the licence, then ask Andrian with name, source and size.
-2. **Known tones through a speaker into real phones**, from −5 to +5 cents, with GuitarTuna, BOSS Tuner and Simply Tune on the same phone.
-3. **Real instruments next to a pedal or clip-on tuner**, in a quiet room and in a noisy one.
+Andrian has one acoustic guitar and no pedal or clip-on tuner, so the proof is built around that.
 
-The method and every result go in `docs/accuracy.md`, linked from the README. Parts 2 and 3 need Andrian's instruments, phones and tuner. Until they are done, no text claims an accuracy on real instruments.
+1. **Andrian's guitar.** A small test page, not part of the app, records what the app hears: each string plucked softly, normally and hard, in standard, tuned lower, and with a capo. About ten minutes of playing. Each recording is then measured slowly by a separate method, and the app's readings are compared with it. This shows whether the app reads the string right and when the pitch settles, but not whether the phone's clock is exact.
+2. **Known tones from a computer into the phone**, from −5 to +5 cents: they check the phone itself. GuitarTuna, BOSS Tuner and Simply Tune can be tried on the same tones.
+3. **Free recordings**, shifted by known cents, for the instruments Andrian does not have: violin and guitar (University of Iowa), bass (IDMT-SMT-Bass, whose licence only allows evaluation, so it stays out of the repository). For the ukulele no set with a clear open licence was found. Before each download: check the licence, then ask Andrian with name, source and size.
+
+The method and every result go in `docs/accuracy.md`, linked from the README, with a line for each instrument: tested on a real one, tested on recordings, or **not tested yet**. The app and the README claim nothing beyond that page.
 
 ## Approaches considered
 
@@ -129,9 +194,15 @@ The method and every result go in `docs/accuracy.md`, linked from the README. Pa
 
 **Chromatic.** A tab or a button on the main screen: always in the way for a mode used now and then. **A row in the tunings list: proposed here**, it is where people already choose what to tune to.
 
+**More instruments.** Adding viola, cello, double bass, mandolin and banjo now, with guessed settings: quick, but unproven. **Only what has been tested: chosen, after Andrian's doubt.**
+
+**Different attacks and decays.** Settings guessed for every instrument, or **one rule that waits for the pitch to settle, whatever the instrument: proposed here**.
+
 ## How we know it is done
 
 - On the virtual instruments, all the wrong-string cases of guitar, ukulele, bass and violin show the right string and no wrong advice.
+- The 5 strings that settle flat in the test are not confirmed; the 6 that start sharp and settle in tune still are. The same holds on the recordings of Andrian's guitar.
+- An own tuning can be made, changed, shared, opened from its link and deleted, and is still there after a restart.
 - Six guitar strings already in tune still take 10 s or less (9.2 s today). Accuracy on synthetic sounds is no worse than today.
 - With the network off, a site visited once opens and tunes.
 - Every screen in the file matches the app, in both themes and at every size, in the three languages.
@@ -141,13 +212,16 @@ The method and every result go in `docs/accuracy.md`, linked from the README. Pa
 ## Calls made here, open to correction
 
 - Confirming a locked string leaves it locked.
-- Chromatic is the first row of the tunings list, and always writes sharps.
+- Chromatic is the first ready-made tuning, and always writes sharps.
+- Tapping a string plays it before Start and locks it after.
+- The names of the views, and tapping the panel to change them.
+- From 1 to 8 strings; ±50 cents of fine adjustment.
 - The new version of the site is used at the next opening, with no message.
 - 200 KB as the limit for the first load.
 
 ## Left to the builder
 
-How the panel is drawn (one canvas is the likely choice, with the reading as text for screen readers), how the plucked string is told from the ones ringing along, how the offline files are kept, and the order of the steps. Each step must be reviewable by itself. Nothing is merged, and so nothing goes live, without Andrian's OK.
+How the panel is drawn (one canvas is the likely choice, with the reading as text for screen readers), how the plucked string is told from the ones ringing along, how the settling of the pitch is detected, the small Do Re Mi letters for Strobe and Graph (not drawn yet), how the offline files are kept, and the order of the steps. Each step must be reviewable by itself. Nothing is merged, and so nothing goes live, without Andrian's OK.
 
 ## After it ships
 
