@@ -188,6 +188,12 @@ export function useAudioCapture() {
 		)
 	}
 
+	/** A locked phone, or another app, stops the sound's clock: start it again when we are back */
+	function wakeUp() {
+		if (document.visibilityState !== 'visible' || audioCtx?.state === 'running') return
+		void audioCtx?.resume().catch(() => {})
+	}
+
 	/** A call came in, the headset was pulled out: the microphone is gone without our asking */
 	function onLost() {
 		stopCapture()
@@ -219,6 +225,7 @@ export function useAudioCapture() {
 			applyRange()
 			youngUntil = 0
 
+			if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeUp)
 			isCapturing.value = true
 			lastTickTime = 0
 			noiseDb = 20 * Math.log10(MIN_GATE_RMS)
@@ -238,6 +245,7 @@ export function useAudioCapture() {
 			track.removeEventListener('ended', onLost)
 			track.stop()
 		}
+		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeUp)
 		void audioCtx?.close().catch(() => {})
 		audioCtx = null
 		analyser = null

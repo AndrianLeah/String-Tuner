@@ -9,6 +9,7 @@ import { readonly, ref, watch, type Ref } from 'vue'
 import type { TuningPreset } from '../data/tunings'
 import { createTunerEngine, type TunerHint } from '../tuner/engine'
 import { createSessionLog } from '../tuner/sessionLog'
+import { useScreenOn } from './useScreenOn'
 import { useAudioCapture, type AudioFrame, type MicProblem } from './useAudioCapture'
 
 export type { MicProblem, TunerHint }
@@ -21,6 +22,8 @@ const LEVEL_MAX_DB = -10
 
 export function useTuner(activeTuning: Ref<TuningPreset>) {
 	const { isCapturing, problem, startCapture, stopCapture, setTarget, setRange } = useAudioCapture()
+
+	useScreenOn(isCapturing)
 
 	const log = createSessionLog()
 	let allTunedResetTimer: ReturnType<typeof setTimeout> | null = null

@@ -222,7 +222,13 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 			instrument.fill(buffer)
 		}
 	}
+	/** What the tests see of the sound's own clock, which a locked phone stops */
+	const context = { state: 'running', resume: vi.fn(async () => {}) }
 	class FakeAudioContext {
+		get state() {
+			return context.state
+		}
+		resume = context.resume
 		sampleRate = instrument.sampleRate
 		createAnalyser() {
 			return new FakeAnalyser()
@@ -243,5 +249,5 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 		setTimeout(() => cb(performance.now()), 16),
 	)
 	vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
-	return { endTrack: () => track.dispatchEvent(new Event('ended')) }
+	return { endTrack: () => track.dispatchEvent(new Event('ended')), context }
 }
