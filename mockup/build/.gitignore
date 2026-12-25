@@ -4,3 +4,5 @@ png/
 *.log
 build.figcraft
 tokens.figcraft
+motion.html
+before.figcraft

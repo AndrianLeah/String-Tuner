@@ -1,8 +1,8 @@
 # String Tuner, first competitive version: design
 
-2026-12-25. Status: **waiting for Andrian's approval**. Andrian likes the look; this version adds the features they asked for. No app code has changed.
+2026-12-25. Status: **approved by Andrian**, screens and features. They then asked for custom icons, small animations and a new app icon: those three parts are **waiting for their OK**. No app code has changed.
 
-Drawings: [`mockup/string-tuner.figcraft`](../../../mockup/string-tuner.figcraft) (pages: Foundations, Components, Screens · Dark, Screens · Light, States).
+Drawings: [`mockup/string-tuner.figcraft`](../../../mockup/string-tuner.figcraft) (pages: Foundations, Components, Screens · Dark, Screens · Light, States). App icon: [`mockup/app-icon.vectorcraft`](../../../mockup/app-icon.vectorcraft). Animations: `mockup/build/motion.src.html`, a page that plays them.
 
 ## Why
 
@@ -119,12 +119,47 @@ A **panel of 37 × 50 small lamps** shows the note and the pitch, like a stage p
 - **Weak signal:** the needle dims, as today.
 - **Below the panel:** what to do and how many cents off, then the string number and the frequency, then the strings, then tuning, Start or Stop, and settings.
 - **One meaning per colour:** orange is off pitch, green is in tune, white is everything else. Colour is never alone: there is always an arrow, a sign or a word.
-- **Movement:** a new note lights up from the bottom in 0.3 s; the arrows run to the target 1.3 times a second; a confirmed string sends one green wave across the panel in 0.9 s; at rest, the sound around the tuning fork comes and goes slowly. With reduced motion on, all of this stays still.
-- **Font:** Onest (open licence, OFL) instead of Nunito. Chinese uses the device's font. ♯ and ♭ on the keys are icons, because Onest does not have them.
-- **Sizes:** phone from 360 px wide, phone sideways, tablet both ways, computer. When wide, the panel is on the left and the rest on the right; tunings and settings open as a window on a computer.
+- **Font:** Onest (open licence, OFL) instead of Nunito. Chinese uses the device's font. ♯ and ♭ on the keys are drawn, because Onest does not have them.
+- **One scale:** corners 12, 16 or 32, or fully round; gaps in steps of 4; seven text sizes from 14 to 52. Fields, steppers and choices are 56 high, keys in a line of text or a sheet's title 48, Start and Stop 64.
+- **Screens:** phone from 360 px wide, phone sideways, tablet both ways, computer. When wide, the panel is on the left and the rest on the right; tunings and settings open as a window on a computer.
 - **Contrast:** text is at least 4.5:1 in both themes, lit lamps and symbols at least 3:1 (calculated from the colours).
 
-Exact lamp patterns: `mockup/build/panel.py`. Colours, sizes and text styles: the variables and styles in the FigCraft file.
+Exact lamp patterns: `mockup/build/panel.py` and `icons.py`. Colours, sizes and text styles: the variables and styles in the FigCraft file.
+
+### Icons
+
+- **Everything you press that has a picture is a lamp key:** a small piece of the panel, with the picture lit on it. Settings, Stop, close, hear, edit, delete, share, − and +.
+- All keys use one lamp and one pitch (2.6 every 3 px). A small picture has fewer lamps, never smaller ones, and is never scaled. The menus were made larger to give the keys room.
+- **Signs that belong to a word stay smooth**, in the weight of the font: the arrow of "Tune up", the check, the search glass, the arrow beside the tuning's name.
+- The three views are shown in Settings as three small panels.
+
+### App icon
+
+The tuning fork of the resting panel, in white lamps, with its sound in green. Three versions in one VectorCraft file: the normal icon, Android (which cuts its icon into any shape) and the browser tab, with fewer lamps because it is 16 to 32 px wide. The splash screen, the link preview picture and the theme colour follow the same look.
+
+### Movement
+
+Every movement says something, never delays a reading and never moves the layout. The lamps have a little inertia, like real ones: they light in 40 ms and fade in 160.
+
+| What | How |
+|---|---|
+| Start | The panel lights from the button; the button shrinks into Stop. 0.5 s |
+| Stop | The picture closes to a line, then to a point, like an old screen. 0.3 s |
+| New note | Lights from the bottom, 0.26 s; its key trembles like a plucked string |
+| Off pitch | The arrows run to the target, faster the further it is |
+| In tune | Green fills while the note holds; then one green wave, 0.9 s, and the string's lamp flickers on |
+| All in tune | The check is drawn, the wave crosses, the string lamps answer one by one |
+| Another view | The new picture crosses from left to right. 0.3 s |
+| At rest | The sound around the fork comes and goes. A tap makes the fork ring and sends a ripple from the finger |
+| Microphone blocked | The bar is drawn across the microphone; a failed new try shakes the picture |
+| A key pressed | A ring runs through its small lamps from the finger. The faders of Settings slide, the X is drawn from its centre |
+| Lock, hear a string | The shackle closes by one lamp; the speaker's waves light in turn while it plays |
+| Tuning chosen | The check is drawn, the sheet leaves, then only the letters that change turn over, from the thick string |
+| Choices, switches, − and + | The thumb stretches as it slides; the value moves the way you pressed, and nudges at its limit |
+| Own tuning deleted | The rows below close the gap. 0.2 s |
+| Theme | Opens as a circle from the button, as today |
+
+With reduced motion on, all of this is still: the pictures change at once and nothing moves at rest.
 
 ### What changes from today, beyond the look
 
@@ -186,9 +221,13 @@ Andrian has one acoustic guitar and no pedal or clip-on tuner, so the proof is b
 
 The method and every result go in `docs/accuracy.md`, linked from the README, with a line for each instrument: tested on a real one, tested on recordings, or **not tested yet**. The app and the README claim nothing beyond that page.
 
+**One thing to look for in the recordings.** On the virtual guitar, very stiff strings read 1.3 to 2.7 cents sharp, because their overtones are sharp. If Andrian's guitar shows it too, the reading must allow for it.
+
 ## Approaches considered
 
 **Look.** Liquid Glass (today): not suited to the job, for Andrian. A, a view of the strings, and C, a gauge: ugly, for Andrian. B1, a beam of light, and B3, a full-screen colour: not picked. **B2, the lamps: chosen by Andrian.**
+
+**Icons.** Lamps alone on the background: they looked out of place, for Andrian. **Lamp keys, in larger menus: proposed here.**
 
 **Finding the string.** A switch between automatic and manual, as some rivals have: one more thing to understand, and the wrong mode gives wrong advice. **Always automatic, tap to lock: approved by Andrian**, nothing to set up.
 
@@ -214,14 +253,15 @@ The method and every result go in `docs/accuracy.md`, linked from the README, wi
 - Confirming a locked string leaves it locked.
 - Chromatic is the first ready-made tuning, and always writes sharps.
 - Tapping a string plays it before Start and locks it after.
-- The names of the views, and tapping the panel to change them.
+- The names of the views, and tapping the panel to change them while listening. At rest a tap only makes the fork ring.
+- In the tuning editor the fine values are written without "cents", because the choice above says it.
 - From 1 to 8 strings; ±50 cents of fine adjustment.
 - The new version of the site is used at the next opening, with no message.
 - 200 KB as the limit for the first load.
 
 ## Left to the builder
 
-How the panel is drawn (one canvas is the likely choice, with the reading as text for screen readers), how the plucked string is told from the ones ringing along, how the settling of the pitch is detected, the small Do Re Mi letters for Strobe and Graph (not drawn yet), how the offline files are kept, and the order of the steps. Each step must be reviewable by itself. Nothing is merged, and so nothing goes live, without Andrian's OK.
+How the panel is drawn (one canvas is the likely choice, with the reading as text for screen readers), how the plucked string is told from the ones ringing along, how the settling of the pitch is detected, the small Do Re Mi letters for Strobe and Graph and the octave digits other than 1 to 5 (not drawn yet), how the offline files are kept, and the order of the steps. Each step must be reviewable by itself. Nothing is merged, and so nothing goes live, without Andrian's OK.
 
 ## After it ships
 

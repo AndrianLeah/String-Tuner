@@ -6,7 +6,7 @@ THEME = {  # name: (dark, light)
     'surface/scrim': ('#000000A6', '#15191A73'),
     'text/primary': ('#F6F3EA', '#15191A'), 'text/secondary': ('#A3A9AE', '#525A58'), 'text/inverse': ('#15181A', '#F4F6F4'),
     'state/off': ('#FF6F51', '#BE2F10'), 'state/ok': ('#4FE394', '#05703B'), 'state/focus': ('#8AB4FF', '#1F5FD6'),
-    'lamp/unlit': ('#1F2325', '#E1E5E2'), 'lamp/ink': ('#F6F3EA', '#15191A'), 'lamp/off': ('#FF6242', '#D93A17'), 'lamp/ok': ('#4FE394', '#078A4A'),
+    'lamp/unlit': ('#1F2325', '#E1E5E2'), 'lamp/key': ('#3D4549', '#BAC1BD'), 'lamp/ink': ('#F6F3EA', '#15191A'), 'lamp/off': ('#FF6242', '#D93A17'), 'lamp/ok': ('#4FE394', '#078A4A'),
     'glow/ink': ('#F6F3EA2E', '#FFFFFF00'), 'glow/off': ('#FF624280', '#FFFFFF00'), 'glow/ok': ('#4FE39480', '#FFFFFF00'),
 }
 LEVELS = 8       # how many brightness steps a lamp has in the drawings
@@ -20,8 +20,9 @@ def _ids():
     for c, vs in SCALE.items():
         for k in vs: n += 1; IDS[f'{c.lower()}/{k}'] = f'VariableID:{n}'
     IDS['ink/icon'] = f'VariableID:{n+1}'
-SCALE = {'Space': {'1': 4, '2': 8, '3': 12, '4': 16, '5': 20, '6': 24, '8': 32, '10': 40}, 'Radius': {'segment': 11, 'control': 15, 'row': 16, 'sheet': 34, 'panel': 34, 'full': 999},
-         'Size': {'hit': 48, 'key': 48, 'button': 60, 'lamp-pitch': 9.6, 'lamp-unlit': 6.6, 'lamp-lit': 7.8}}
+SCALE = {'Space': {'1': 4, '2': 8, '3': 12, '4': 16, '5': 20, '6': 24, '8': 32, '10': 40}, 'Radius': {'segment': 12, 'control': 16, 'row': 16, 'sheet': 32, 'panel': 32, 'full': 1000},
+         'Size': {'hit': 48, 'key': 48, 'button': 56, 'control': 56, 'main': 64, 'lamp-pitch': 9.6, 'lamp-unlit': 6.6, 'lamp-lit': 7.8, 'icon-pitch': 3, 'icon-lamp': 2.6},
+         'Motion': {'lamp-on': 40, 'lamp-off': 160, 'quick': 120, 'base': 200, 'slow': 320, 'wave': 900}}
 _ids()
 def lum(h):
     f = lambda v: v/12.92 if v <= .03928 else ((v+.055)/1.055)**2.4

@@ -1,12 +1,15 @@
 # String Tuner — the design files
 
-## The next look: the lamp panel (waiting for approval)
+## The next look: the lamp panel
 
 `string-tuner.figcraft` holds the look that will replace Liquid Glass: a panel of small lamps shows the note and the pitch, like a stage pedal. The reasons, the behaviour and the texts are in the [design document](../docs/superpowers/specs/2026-12-25-lamp-panel-first-version-design.md).
 
 - **Pages:** Foundations, Components, Screens · Dark, Screens · Light, States.
 - **Themes:** the light screens are the dark ones with the Theme variables switched.
 - **`build/`** draws the file from scripts, with FigCraft and the Onest font installed: `python run.py` there writes `build.figcraft`. `panel.py` says which lamp is lit, and how bright. Change the scripts, not the file, or the next run loses the change.
+- **Icons:** `build/icons.py`, drawn with the same lamps as the panel.
+- **App icon:** `app-icon.vectorcraft`, three artboards: app, Android, browser tab. `python appicon.py` draws it again, with VectorCraft installed.
+- **Animations:** `python motion.py` writes `build/motion.html`, a page that plays the interface with simulated strings. Its source is `motion.src.html`.
 
 The app still uses the look below until the new one is built.
 
