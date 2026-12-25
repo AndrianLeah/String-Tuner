@@ -25,6 +25,8 @@ def rows(*a): return {(x, y) for y, r in enumerate(a) for x, c in enumerate(r) i
 DIGIT = {'2': rows('.####.', '######', '##..##', '....##', '...###', '..###.', '.###..', '###...', '######', '######'),
          '3': rows('.####.', '######', '##..##', '....##', '..###.', '..###.', '....##', '##..##', '######', '.####.'),
          '4': rows('...###', '..####', '.##.##', '##..##', '##..##', '######', '######', '....##', '....##', '....##')}
+DIGIT['0'] = rows('.####.', '######', '##..##', '##..##', '##..##', '##..##', '##..##', '##..##', '######', '.####.')
+DIGIT['6'] = rows('.####.', '######', '##....', '##....', '#####.', '######', '##..##', '##..##', '######', '.####.')
 DIGIT['5'] = rows('######', '######', '##....', '#####.', '######', '....##', '....##', '##..##', '######', '.####.')
 FLAT = {(x, y) for x, y in box(0, 5, 5, 11, (0, 2, 3, 0)) - box(2, 7, 3, 9)} | box(0, 0, 1, 11)
 DIGIT['1'] = rows('..##..', '.###..', '####..', '..##..', '..##..', '..##..', '..##..', '..##..', '######', '######')
@@ -74,11 +76,26 @@ WORD = {
     'o': box(0, 9, 9, 28, (3, 3, 3, 3)) - box(4, 13, 5, 24), 'a': box(0, 9, 9, 28, (3, 0, 0, 3)) - box(4, 13, 5, 24),
     'e': box(0, 9, 9, 28, (3, 3, 3, 3)) - box(4, 13, 5, 16) - box(4, 20, 5, 24) - box(6, 20, 9, 22), 'i': box(0, 9, 3, 28) | box(0, 1, 3, 4), 'l': box(0, 0, 2, 28),
 }
+# The same for the strobe and the graph: 15 tall, small letters 10, stroke 2
+SMALL_WORD = {
+    'D': box(0, 0, 6, 14, (0, 3, 3, 0)) - box(2, 2, 4, 12, (0, 1, 1, 0)),
+    'R': box(0, 0, 6, 14, (0, 2, 0, 0)) - box(2, 2, 4, 5) - box(2, 8, 4, 14) - {(6, 6), (6, 7)},
+    'M': box(0, 0, 1, 14) | box(7, 0, 8, 14) | {(x, y) for x in range(1, 8) for y in range(15) if 0 <= y-(3-abs(x-4))*2 <= 3},
+    'F': box(0, 0, 6, 14) - box(2, 2, 6, 5) - box(2, 8, 6, 14) - box(6, 6, 6, 7),
+    'S': box(0, 0, 6, 14, (2, 2, 2, 2)) - box(2, 2, 4, 5) - box(5, 4, 6, 5) - box(2, 9, 4, 12) - box(0, 9, 1, 10),
+    'L': box(0, 0, 6, 14) - box(2, 0, 6, 12),
+    'o': box(0, 5, 5, 14, (2, 2, 2, 2)) - box(2, 7, 3, 12), 'a': box(0, 5, 5, 14, (2, 0, 0, 2)) - box(2, 7, 3, 12),
+    'e': box(0, 5, 5, 14, (2, 2, 2, 2)) - box(2, 7, 3, 8) - box(2, 11, 3, 12) - box(4, 11, 5, 11), 'i': box(0, 5, 1, 14) | box(0, 1, 1, 2), 'l': box(0, 0, 1, 14),
+}
+def spell(name, letters, gap):
+    """The lamps of a name from the left, `gap` lamps between letters, and how wide it is"""
+    o, x = set(), 0
+    for ch in name: g = letters[ch]; o |= {(x+a, b) for a, b in g}; x += max(a for a, b in g)+1+gap
+    return o, x-gap
 def word(name):
     """The lamps of Do, Re, Mi..., two lamps between letters"""
-    o, x = set(), 0
-    for ch in name: g = WORD[ch]; o |= {(x+a, b+2) for a, b in g}; x += max(a for a, b in g)+3
-    return {(a+(28-x+3)//2, b) for a, b in o}
+    o, w = spell(name, WORD, 2)
+    return {(a+(28-w)//2, b+2) for a, b in o}
 curve = lambda c: math.copysign(min(1, abs(c)/50)**.8, c)
 def panel(note=None, sharp=False, octave=None, cents=None, hold=0, ok=False, phase=0, level=None, wipe=1, ripple=None, clarity=1, flat=False, icon=None, rest=False, name=None, tone_wave=False, view='needle', trace=()):
     """{(col, row): (tone, brightness)}; tone is ink, off or ok. name: Do, Re... instead of the letter; trace: the last cents, oldest first"""
@@ -86,9 +103,9 @@ def panel(note=None, sharp=False, octave=None, cents=None, hold=0, ok=False, pha
     def put(c, r, t, b):
         if 0 <= c < N and 0 <= r < ROWS and b > p.get((c, r), ('', 0))[1]: p[c, r] = (t, min(1, b))
     if view != 'needle':
-        x0 = 9; cells = [(x+x0, y+top, 1) for x, y in SMALL[note]]
-        if sharp or flat: cells += [(x+x0+12, y+top, 1) for x, y in (SHARP if sharp else FLAT)]
-        cells += [(x+x0+(21 if sharp or flat else 13), y+top+5, .55) for x, y in DIGIT[octave]]
+        (small, w), x0 = (spell(name, SMALL_WORD, 2), 2) if name else ((SMALL[note], 11), 9); cells = [(x+x0, y+top, 1) for x, y in small]
+        if sharp or flat: cells += [(x+x0+w+1, y+top, 1) for x, y in (SHARP if sharp else FLAT)]
+        cells += [(x+x0+w+(10 if sharp or flat else 2), y+top+5, .55) for x, y in DIGIT[octave]]
         for x, y, b in cells: put(x, y, tone, b)
         if view == 'strobe':                    # three rows of stripes: still when in tune, drifting right when high, left when low
             for i, period in enumerate((18, 9, 4.5)):
