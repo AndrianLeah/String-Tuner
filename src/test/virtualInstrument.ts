@@ -211,6 +211,8 @@ export class VirtualInstrument {
  * Call after vi.useFakeTimers(); undo with vi.unstubAllGlobals().
  */
 export function installFakeAudio(instrument: VirtualInstrument) {
+	/** The microphone's track: `endTrack` is what a call or a headset pulled out does to it */
+	const track = Object.assign(new EventTarget(), { stop() {} })
 	class FakeNode {
 		connect() {}
 	}
@@ -234,10 +236,12 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 	}
 	vi.stubGlobal('AudioContext', FakeAudioContext)
 	vi.stubGlobal('navigator', {
-		mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+		language: 'en',
+		mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
 	})
 	vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
 		setTimeout(() => cb(performance.now()), 16),
 	)
 	vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
+	return { endTrack: () => track.dispatchEvent(new Event('ended')) }
 }

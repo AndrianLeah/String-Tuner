@@ -7,6 +7,7 @@
  *   - Run the requestAnimationFrame tick loop at ~60fps
  *   - Low-pass the sound around the string (src/tuner/filter.ts), gate silence against the
  *     room's own noise level, run the pitch detector, deliver one AudioFrame per tick
+ *   - Say what is wrong when the microphone cannot be opened, or stops by itself
  *   - Tell when a note starts (src/tuner/pluck.ts), and wait until the analysis holds only that
  *     note before giving its pitch
  *
@@ -81,9 +82,23 @@ const SILENT = {
 	onset: null,
 }
 
+/** Why there is no sound: refused, none there, taken by another app, anything else, or gone */
+export type MicProblem = 'blocked' | 'missing' | 'busy' | 'failed' | 'lost'
+
+const PROBLEMS: Record<string, MicProblem> = {
+	NotAllowedError: 'blocked',
+	SecurityError: 'blocked',
+	NotFoundError: 'missing',
+	OverconstrainedError: 'missing',
+	NotReadableError: 'busy',
+	AbortError: 'busy',
+}
+const problemOf = (error: unknown): MicProblem =>
+	(error instanceof Error && PROBLEMS[error.name]) || 'failed'
+
 export function useAudioCapture() {
 	const isCapturing = ref(false)
-	const captureError = ref<string | null>(null)
+	const problem = ref<MicProblem | null>(null)
 
 	let audioCtx: AudioContext | null = null
 	let analyser: AnalyserNode | null = null
@@ -173,11 +188,17 @@ export function useAudioCapture() {
 		)
 	}
 
+	/** A call came in, the headset was pulled out: the microphone is gone without our asking */
+	function onLost() {
+		stopCapture()
+		problem.value = 'lost'
+	}
+
 	async function startCapture(
 		tickCallback: (frame: AudioFrame) => void,
 		options?: { targetHz?: number; range?: PitchRange },
 	): Promise<void> {
-		captureError.value = null
+		problem.value = null
 		onTick = tickCallback
 		if (options?.targetHz) targetHz = options.targetHz
 		if (options?.range) range = options.range
@@ -187,6 +208,7 @@ export function useAudioCapture() {
 			const ctx = new AudioContext({ latencyHint: 'interactive' })
 			audioCtx = ctx
 			stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
+			for (const track of stream.getTracks()) track.addEventListener('ended', onLost)
 			if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
 
 			analyser = ctx.createAnalyser()
@@ -203,8 +225,7 @@ export function useAudioCapture() {
 			animationId = requestAnimationFrame(tick)
 		} catch (e) {
 			stopCapture()
-			onTick = null
-			captureError.value = e instanceof Error ? e.message : 'Microphone access denied'
+			problem.value = problemOf(e)
 		}
 	}
 
@@ -213,7 +234,10 @@ export function useAudioCapture() {
 			cancelAnimationFrame(animationId)
 			animationId = null
 		}
-		stream?.getTracks().forEach((t) => t.stop())
+		for (const track of stream?.getTracks() ?? []) {
+			track.removeEventListener('ended', onLost)
+			track.stop()
+		}
 		void audioCtx?.close().catch(() => {})
 		audioCtx = null
 		analyser = null
@@ -239,7 +263,7 @@ export function useAudioCapture() {
 
 	return {
 		isCapturing: readonly(isCapturing),
-		captureError: readonly(captureError),
+		problem: readonly(problem),
 		startCapture,
 		stopCapture,
 		setTarget,

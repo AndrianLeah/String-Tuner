@@ -9,9 +9,9 @@ import { readonly, ref, watch, type Ref } from 'vue'
 import type { TuningPreset } from '../data/tunings'
 import { createTunerEngine, type TunerHint } from '../tuner/engine'
 import { createSessionLog } from '../tuner/sessionLog'
-import { useAudioCapture, type AudioFrame } from './useAudioCapture'
+import { useAudioCapture, type AudioFrame, type MicProblem } from './useAudioCapture'
 
-export type { TunerHint }
+export type { MicProblem, TunerHint }
 
 /** How long (ms) to show the all-tuned banner before auto-stopping */
 const ALL_TUNED_RESET_MS = 2000
@@ -20,8 +20,7 @@ const LEVEL_MIN_DB = -60
 const LEVEL_MAX_DB = -10
 
 export function useTuner(activeTuning: Ref<TuningPreset>) {
-	const { isCapturing, captureError, startCapture, stopCapture, setTarget, setRange } =
-		useAudioCapture()
+	const { isCapturing, problem, startCapture, stopCapture, setTarget, setRange } = useAudioCapture()
 
 	const log = createSessionLog()
 	let allTunedResetTimer: ReturnType<typeof setTimeout> | null = null
@@ -78,6 +77,15 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		setRange(engine.range)
 		resetState()
 	})
+
+	// The microphone went away while listening: the session is over
+	watch(
+		problem,
+		(now) => {
+			if (now === 'lost') stop()
+		},
+		{ flush: 'sync' },
+	)
 
 	function clearAllTunedTimer() {
 		if (allTunedResetTimer !== null) {
@@ -146,7 +154,7 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		stabilityProgress: readonly(stabilityProgress),
 		tunedStrings: readonly(tunedStrings),
 		allTuned: readonly(allTuned),
-		error: captureError,
+		problem,
 		signalClarity: readonly(signalClarity),
 		level: readonly(level),
 		start,

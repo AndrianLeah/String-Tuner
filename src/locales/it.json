@@ -12,6 +12,34 @@
 		"starting": "Avvio…",
 		"stop": "Stop"
 	},
+	"mic": {
+		"asking": {
+			"title": "Consenti il microfono",
+			"body": "Il dispositivo chiede il permesso. Il suono non esce mai da qui."
+		},
+		"blocked": {
+			"title": "Il microfono è bloccato",
+			"body": "Tocca l’icona accanto all’indirizzo, consenti il microfono per questo sito, poi riprova.",
+			"bodyAndroid": "Apri le impostazioni del telefono, consenti il microfono a String Tuner, poi torna qui."
+		},
+		"missing": {
+			"title": "Nessun microfono trovato",
+			"body": "Collega un microfono o delle cuffie che ne abbiano uno, poi riprova."
+		},
+		"busy": {
+			"title": "Il microfono è occupato",
+			"body": "Lo sta usando un’altra app. Chiudila, poi riprova."
+		},
+		"failed": {
+			"title": "Il microfono non si è avviato",
+			"body": "Chiudi String Tuner, riaprila, poi riprova."
+		},
+		"lost": {
+			"title": "Il microfono si è fermato",
+			"body": "Riavvia quando vuoi."
+		},
+		"retry": "Riprova"
+	},
 	"selector": {
 		"title": "Accordature",
 		"guitar": "Chitarra",
