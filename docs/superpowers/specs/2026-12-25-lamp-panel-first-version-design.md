@@ -1,6 +1,6 @@
 # String Tuner, first competitive version: design
 
-2026-12-25. Status: **approved by Andrian**, screens and features. They then asked for custom icons, small animations and a new app icon: those three parts are **waiting for their OK**. No app code has changed.
+2026-12-25. Status: **approved by Andrian**: screens and features, then the icons, the app icon and the animations they asked for. No app code has changed.
 
 Drawings: [`mockup/string-tuner.figcraft`](../../../mockup/string-tuner.figcraft) (pages: Foundations, Components, Screens · Dark, Screens · Light, States). App icon: [`mockup/app-icon.vectorcraft`](../../../mockup/app-icon.vectorcraft). Animations: `mockup/build/motion.src.html`, a page that plays them.
 
