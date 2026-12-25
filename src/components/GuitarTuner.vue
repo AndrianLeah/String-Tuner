@@ -1,194 +1,219 @@
 <script setup lang="ts">
+/** The main screen: the lamp panel, what to do, the strings, and the bar with the three keys. */
 import { Capacitor } from '@capacitor/core'
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfig } from '../composables/useConfig'
+import { useReferenceTone } from '../composables/useReferenceTone'
+import { PANEL_VIEWS, useSettings } from '../composables/useSettings'
 import { useTuner } from '../composables/useTuner'
-import { formatNote } from '../data/tunings'
-import { UiButton, UiIconButton, UiStatusPill, UiSurface, type IconName } from '../ui'
-import AppBackground from './AppBackground.vue'
-import CentsMeter from './CentsMeter.vue'
+import { noteName } from '../data/tunings'
+import LampPanel from '../panel/LampPanel.vue'
+import { INITIAL_STATE, TRACE_LENGTH, type PanelState } from '../panel/scenes'
+import { UiLampKey, UiMark } from '../ui'
+import TunerReadout from './TunerReadout.vue'
+import { readingOf } from './reading'
 import SettingsMenu from './SettingsMenu.vue'
-import StringChips from './StringChips.vue'
-import TunerRing from './TunerRing.vue'
-import TuningPill from './TuningPill.vue'
+import StartKey from './StartKey.vue'
+import StringKeys from './StringKeys.vue'
 import TuningSelector from './TuningSelector.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { activeTuning } = useConfig()
-const {
-	isListening,
-	frequency,
-	stringIndex,
-	lockedIndex,
-	needleCents,
-	hint,
-	signalClarity,
-	stabilityProgress,
-	tunedStrings,
-	allTuned,
-	problem,
-	start,
-	stop,
-	toggleLock,
-} = useTuner(activeTuning)
+const { settings, setSetting } = useSettings()
+const tuner = useTuner(
+	activeTuning,
+	computed(() => settings.value.toleranceCents),
+)
+const { isListening, stringIndex, lockedIndex, needleCents, hint, tunedStrings, allTuned } = tuner
+const tone = useReferenceTone()
 
-const selectorOpen = ref(false)
+const tuningsOpen = ref(false)
 const settingsOpen = ref(false)
 
+// ── Start and Stop ──────────────────────────────────────────────────────────
 /** Once allowed, the microphone opens faster than this: a longer wait is the device asking */
 const ASKING_MS = 300
-
-// Start waits for the microphone permission: show it as busy meanwhile, and say what to do
 const starting = ref(false)
 const asking = ref(false)
+
 async function toggle() {
-	if (isListening.value) return stop()
+	if (isListening.value) return tuner.stop()
 	starting.value = true
+	// The microphone must not hear the app's own sound
+	await tone.stop()
 	const askingTimer = setTimeout(() => (asking.value = true), ASKING_MS)
 	try {
-		await start()
+		await tuner.start()
 	} finally {
 		clearTimeout(askingTimer)
 		starting.value = asking.value = false
 	}
 }
-
-/** What to say about the microphone, in place of the reading */
-const micMessage = computed(() => {
-	if (asking.value) return { title: t('mic.asking.title'), body: t('mic.asking.body') }
-	if (!problem.value) return null
-	const inApp = problem.value === 'blocked' && Capacitor.getPlatform() === 'android'
-	return {
-		title: t(`mic.${problem.value}.title`),
-		body: t(inApp ? 'mic.blocked.bodyAndroid' : `mic.${problem.value}.body`),
-	}
-})
 const startLabel = computed(() => {
 	if (starting.value) return t('tuner.starting')
 	if (isListening.value) return t('tuner.stop')
-	return problem.value ? t('mic.retry') : t('tuner.start')
+	return tuner.problem.value ? t('mic.retry') : t('tuner.start')
 })
 
-// Clamp needleCents (float, holds on signal loss) to ±50 → 0–100% for needle.
-// Falls back to 50% (centre) only before the first valid reading.
-const needlePercent = computed(() => {
-	if (needleCents.value === null) return 50
-	return Math.min(100, Math.max(0, ((needleCents.value + 50) / 100) * 100))
-})
-
-// The string being read; none before the first pluck
-const currentString = computed(() =>
-	stringIndex.value === null ? undefined : activeTuning.value.tuning[stringIndex.value],
-)
-
-const noteDisplay = computed(() =>
-	currentString.value ? formatNote(currentString.value.note, activeTuning.value.preferFlats) : '—',
-)
-const octaveDisplay = computed(() => String(currentString.value?.octave ?? ''))
-const guitarStringNum = computed(() => activeTuning.value.tuning.length - (stringIndex.value ?? 0))
-
-const statusClass = computed(() => {
-	if (!isListening.value || hint.value === null) return 'idle'
-	if (hint.value === 'in-range') return 'in-tune'
-	return 'off'
-})
-
-// The direction hint: an arrow and a word, orange when off, green when in range
-const HINTS: Record<string, { tone: 'success' | 'warning'; icon: IconName; text: string }> = {
-	'too-high': { tone: 'warning', icon: 'arrow-down', text: 'tuner.hintTooHigh' },
-	'too-low': { tone: 'warning', icon: 'arrow-up', text: 'tuner.hintTooLow' },
-	'in-range': { tone: 'success', icon: 'check', text: 'tuner.hintInRange' },
+// ── Strings ─────────────────────────────────────────────────────────────────
+/** While listening a string locks; before, it plays, so the app never hears itself */
+function onString(index: number) {
+	if (isListening.value) return tuner.toggleLock(index)
+	if (starting.value) return
+	if (tone.playing.value === index) void tone.stop()
+	else tone.play(index, activeTuning.value.tuning[index].frequency)
 }
-const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
+watch(activeTuning, () => void tone.stop())
+
+/** The string that sounds has been in tune for long enough */
+const confirmed = computed(
+	() => stringIndex.value !== null && tunedStrings.value.has(stringIndex.value),
+)
+const VIBRATE_MS = 30
+watch(
+	() => tunedStrings.value.size,
+	(now, before) => {
+		if (now > before && settings.value.vibrate) navigator.vibrate?.(VIBRATE_MS)
+	},
+)
+
+// ── What is shown ───────────────────────────────────────────────────────────
+const reading = computed(() =>
+	readingOf(
+		{
+			tuning: activeTuning.value,
+			names: settings.value.noteNames,
+			listening: isListening.value,
+			asking: asking.value,
+			problem: tuner.problem.value,
+			inApp: Capacitor.getPlatform() === 'android',
+			playing: tone.playing.value,
+			index: stringIndex.value,
+			locked: lockedIndex.value,
+			cents: needleCents.value,
+			hint: hint.value,
+			confirmed: confirmed.value,
+			frequency: tuner.frequency.value,
+			allTuned: allTuned.value,
+			tenths: settings.value.view !== 'needle',
+		},
+		t,
+		locale.value,
+	),
+)
+
+/** The last 4 seconds of the string that sounds, for the graph */
+const trace = ref<number[]>([])
+const TRACE_MS = 4000 / (TRACE_LENGTH - 1)
+const tracing = setInterval(() => {
+	if (!isListening.value || needleCents.value === null) return
+	trace.value = [...trace.value, needleCents.value].slice(-TRACE_LENGTH)
+}, TRACE_MS)
+onScopeDispose(() => clearInterval(tracing))
+watch([stringIndex, isListening], () => (trace.value = []), { flush: 'sync' })
+
+const scene = computed<PanelState['scene']>(() => {
+	if (starting.value) return 'asking'
+	if (tuner.problem.value) return 'blocked'
+	if (tone.playing.value !== null) return 'tone'
+	if (!isListening.value) return 'rest'
+	if (allTuned.value) return 'done'
+	return stringIndex.value === null ? 'level' : 'tune'
+})
+const panel = computed<PanelState>(() => {
+	const { noteNames: names, view, toleranceCents: tolerance } = settings.value
+	const { tuning, preferFlats: flats } = activeTuning.value
+	const string = tuning[tone.playing.value ?? stringIndex.value ?? -1]
+	const { name, sign } = string
+		? noteName(string.note, { flats, names: 'letters' })
+		: { name: null, sign: null }
+	return {
+		...INITIAL_STATE,
+		scene: scene.value,
+		note: name,
+		sign,
+		octave: string?.octave ?? null,
+		names,
+		view,
+		tolerance,
+		cents: hint.value === null ? null : needleCents.value,
+		inTune: hint.value === 'in-range',
+		hold: confirmed.value ? 1 : tuner.stabilityProgress.value,
+		clarity: tuner.signalClarity.value,
+		level: tuner.level.value,
+		trace: trace.value,
+	}
+})
+
+/** A tap on the panel: the next way to show the pitch */
+function nextView() {
+	if (!isListening.value) return
+	const at = PANEL_VIEWS.indexOf(settings.value.view)
+	setSetting('view', PANEL_VIEWS[(at + 1) % PANEL_VIEWS.length])
+}
+
+const tuningName = computed(() => {
+	const { name, chromatic } = activeTuning.value
+	if (chromatic) return t('tuning.chromatic')
+	const { capo } = settings.value
+	return capo === 0 ? name : t('tuner.withCapo', { name, n: capo })
+})
 </script>
 
 <template>
-	<AppBackground :celebrate="allTuned" />
+	<main class="tuner">
+		<div class="tuner__panel"><LampPanel :state="panel" @tap="nextView" /></div>
 
-	<div class="tuner" :class="{ 'is-complete': allTuned }">
-		<UiSurface as="main" class="tuner-card" material="thin" radius="sheet">
-			<!-- Top bar: tuning + settings -->
-			<header class="top-bar">
-				<TuningPill :tuning="activeTuning" @click="selectorOpen = true" />
-				<UiIconButton icon="gear" :label="t('settings.title')" @click="settingsOpen = true" />
-			</header>
-
-			<StringChips
-				class="chips"
+		<div class="tuner__words">
+			<TunerReadout :reading="reading" />
+			<StringKeys
+				v-if="!reading.body"
 				:tuning="activeTuning"
-				:is-listening="isListening"
-				:tuned-strings="tunedStrings"
-				:string-index="stringIndex"
-				:locked-index="lockedIndex"
-				@lock="toggleLock"
+				:names="settings.noteNames"
+				:current="stringIndex"
+				:locked="lockedIndex"
+				:playing="tone.playing.value"
+				:tuned="tunedStrings"
+				:hint="hint"
+				:listening="isListening"
+				:complete="allTuned"
+				@press="onString"
 			/>
+		</div>
 
-			<!-- Note, stability ring, string and frequency, direction -->
-			<section class="ring-section">
-				<TunerRing
-					:stability-progress="stabilityProgress"
-					:note="noteDisplay"
-					:octave="octaveDisplay"
-					:status="statusClass"
-					:complete="allTuned"
-				/>
-
-				<!-- The reading gives way to the final message -->
-				<Transition name="ui-swap" mode="out-in">
-					<p v-if="allTuned" class="all-tuned" role="status">{{ t('tuner.allTuned') }}</p>
-					<div v-else-if="micMessage" class="mic" :role="problem ? 'alert' : 'status'">
-						<p class="mic-title">{{ micMessage.title }}</p>
-						<p class="mic-body">{{ micMessage.body }}</p>
-					</div>
-					<div v-else class="readout">
-						<p v-if="!currentString" class="info-row">
-							<span class="string-label">{{ isListening ? t('tuner.anyString') : '\u00a0' }}</span>
-						</p>
-						<p v-else class="info-row">
-							<span class="string-label">{{ t('tuner.string', { n: guitarStringNum }) }}</span>
-							<span class="info-sep" aria-hidden="true" />
-							<span class="frequency">{{
-								frequency !== null ? `${frequency.toFixed(1)} Hz` : '—'
-							}}</span>
-						</p>
-						<UiStatusPill
-							class="hint"
-							:tone="hintPill?.tone"
-							:icon="hintPill?.icon"
-							:hidden="!hintPill && !(isListening && !currentString)"
-						>
-							{{ hintPill ? t(hintPill.text) : currentString ? '' : t('tuner.pluck') }}
-						</UiStatusPill>
-					</div>
-				</Transition>
-			</section>
-
-			<!-- Meter + Start/Stop, near the thumb -->
-			<Transition name="ui-fade">
-				<section v-if="!allTuned" class="controls">
-					<CentsMeter
-						:needle-percent="needlePercent"
-						:status="statusClass"
-						:clarity="signalClarity"
-					/>
-
-					<UiButton
-						:variant="isListening ? 'plain' : 'main'"
-						:loading="starting"
-						block
-						@click="toggle"
-					>
-						{{ startLabel }}
-					</UiButton>
-				</section>
-			</Transition>
-		</UiSurface>
-	</div>
+		<div class="tuner__bar">
+			<button
+				type="button"
+				class="tuning-button"
+				:class="{ 'is-open': tuningsOpen }"
+				aria-haspopup="dialog"
+				@click="tuningsOpen = true"
+			>
+				<span :key="tuningName" class="tuning-button__name">{{ tuningName }}</span>
+				<UiMark name="chevron" />
+			</button>
+			<StartKey
+				:label="startLabel"
+				:stops="isListening"
+				:waiting="starting"
+				:gone="allTuned"
+				@click="toggle"
+			/>
+			<UiLampKey
+				class="tuner__settings"
+				icon="settings"
+				:size="56"
+				:label="t('settings.title')"
+				aria-haspopup="dialog"
+				@click="settingsOpen = true"
+			/>
+		</div>
+	</main>
 
 	<Teleport to="body">
 		<Transition name="ui-sheet">
-			<TuningSelector v-if="selectorOpen" @close="selectorOpen = false" />
+			<TuningSelector v-if="tuningsOpen" @close="tuningsOpen = false" />
 		</Transition>
 		<Transition name="ui-sheet">
 			<SettingsMenu v-if="settingsOpen" @close="settingsOpen = false" />
@@ -197,291 +222,165 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 </template>
 
 <style scoped>
-/*
- * Layouts (see mockup/README.md):
- *   phone portrait    one column, controls at the bottom near the thumb
- *   phone landscape   controls on the left, the ring on the right
- *   tablet portrait   a card of material, one column
- *   tablet landscape  a wide card: the ring on the left, chips and controls on the right
- *   desktop           as tablet landscape, larger
- */
-
-/*
- * Components are sized through their tokens, never restyled here:
- *   --ring-size (TunerRing), --chip-height (StringChips),
- *   --status-pill-height and --status-pill-font-size (UiStatusPill)
- */
-
-/* ── Phone portrait (default) ───────────────────────────────────────────── */
 .tuner {
-	--ring-size: clamp(
-		160px,
-		min(
-			100vw - 120px,
-			100dvh - 470px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
-		),
-		260px
-	);
-	flex: 1;
-	display: flex;
-	justify-content: center;
-	min-height: 100dvh;
-	padding: calc(env(safe-area-inset-top, 0px) + var(--space-4))
-		calc(env(safe-area-inset-right, 0px) + var(--space-5))
-		max(env(safe-area-inset-bottom, 0px), var(--space-5))
-		calc(env(safe-area-inset-left, 0px) + var(--space-5));
+	--side: var(--space-6);
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto auto;
+	height: 100dvh;
+	padding: max(var(--space-3), env(safe-area-inset-top)) env(safe-area-inset-right)
+		max(var(--space-5), env(safe-area-inset-bottom)) env(safe-area-inset-left);
+	overflow: hidden;
 }
 
-.tuner-card {
-	display: flex;
-	flex-direction: column;
-	justify-content: space-between;
-	gap: var(--space-4);
-	width: 100%;
-	max-width: 480px;
+/* As large as it can be with its own shape */
+.tuner__panel {
+	container-type: size;
+	display: grid;
+	place-items: center;
+	min-height: 0;
+}
+.tuner__panel :deep(.lamp-panel) {
+	width: min(100cqw - 16px, 100cqh * 374 / 500, 560px);
 }
 
-/* On a phone the card is the screen itself: no material of its own */
-@media (max-width: 639px), (max-height: 639px) {
-	.tuner-card {
-		background: none;
-		border-color: transparent;
-		border-radius: 0;
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
-	}
+.tuner__words {
+	min-height: 176px;
+	padding: var(--space-4) var(--side) 0;
+}
+.tuner__words .string-keys {
+	margin-top: var(--space-3);
+}
+/* Seven and eight strings use the margins too */
+.string-keys:has(:nth-child(7)) {
+	margin-inline: calc(var(--space-2) - var(--side));
 }
 
-.top-bar {
-	grid-area: top;
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-}
-
-.chips {
-	grid-area: chips;
-}
-
-.ring-section {
-	grid-area: ring;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--space-3);
-}
-
-.readout {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: inherit;
-}
-
-.controls {
-	grid-area: controls;
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-4);
-}
-
-.info-row {
-	display: flex;
+.tuner__bar {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	align-items: center;
 	gap: var(--space-2);
-	font-size: var(--font-size-subhead);
+	padding: var(--space-5) var(--side) 0;
+}
+.tuner__settings {
+	justify-self: end;
+}
+
+.tuning-button {
+	justify-self: start;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	max-width: 100%;
+	min-height: var(--size-hit);
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-segment);
+	background: none;
+	color: var(--text-primary);
+	font: var(--type-label);
 	line-height: 20px;
-	font-variant-numeric: tabular-nums;
+	text-align: start;
+	cursor: pointer;
 }
-.string-label {
+.tuning-button__name {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	hyphens: auto;
+	overflow-wrap: anywhere;
+	animation: name-in 160ms var(--ease-out);
+}
+@keyframes name-in {
+	from {
+		opacity: 0;
+		transform: translateY(5px);
+	}
+}
+.tuning-button .ui-mark {
+	width: 22px;
+	height: 22px;
 	color: var(--text-secondary);
-	font-weight: var(--font-weight-semibold);
+	transition: transform var(--duration-base) var(--ease-out);
 }
-.info-sep {
-	width: 4px;
-	height: 4px;
-	border-radius: 50%;
-	background: var(--text-tertiary);
-}
-.frequency {
-	color: var(--text-tertiary);
-	font-weight: var(--font-weight-medium);
+.tuning-button.is-open .ui-mark {
+	transform: rotate(180deg);
 }
 
-.all-tuned {
-	color: var(--green);
-	font-size: var(--font-size-title-2);
-	font-weight: var(--font-weight-bold);
-	text-align: center;
-}
-
-.mic {
-	max-width: 36ch;
-	text-align: center;
-	text-wrap: pretty;
-}
-
-.mic-title {
-	font-weight: var(--font-weight-semibold);
-}
-
-/* The screen comes in piece by piece, top to bottom */
-.tuner-card > * {
-	animation: ui-rise var(--duration-slow) var(--ease-out) both;
-}
-.tuner-card > :nth-child(2) {
-	animation-delay: 50ms;
-}
-.tuner-card > :nth-child(3) {
-	animation-delay: 100ms;
-}
-.tuner-card > :nth-child(4) {
-	animation-delay: 150ms;
-}
-
-/* All in tune: the ring and the message take the space of the controls */
-.is-complete .tuner-card {
-	justify-content: flex-start;
-}
-.is-complete .ring-section {
-	flex: 1;
-	justify-content: center;
-	gap: var(--space-6);
-}
-
-/* ── Phone landscape ────────────────────────────────────────────────────── */
-@media (orientation: landscape) and (max-height: 639px) {
+@media (max-width: 374px) {
 	.tuner {
-		--ring-size: clamp(130px, calc(100dvh - 160px), 220px);
-		padding: max(env(safe-area-inset-top, 0px), var(--space-4))
-			max(env(safe-area-inset-right, 0px), var(--space-8))
-			max(env(safe-area-inset-bottom, 0px), var(--space-5))
-			max(env(safe-area-inset-left, 0px), var(--space-8));
+		--side: 18px;
 	}
-	.tuner-card {
-		display: grid;
-		grid-template-columns: minmax(0, 430px) minmax(0, 1fr);
-		grid-template-rows: auto auto auto;
-		grid-template-areas:
-			'top ring'
-			'chips ring'
-			'controls ring';
-		align-content: space-between;
-		column-gap: var(--space-8);
-		row-gap: var(--space-4);
-		max-width: 800px;
+	.tuner__bar {
+		gap: 4px;
 	}
-	.ring-section {
-		align-self: center;
-	}
-	.is-complete .tuner-card {
-		grid-template-areas:
-			'top ring'
-			'chips ring';
-		align-content: start;
-	}
-	.is-complete .ring-section {
-		gap: var(--space-3);
-	}
-	.all-tuned {
-		font-size: var(--font-size-headline);
-	}
-	.tuner-card {
-		--chip-height: 66px;
+	.tuner__bar .start-key:not(.is-stop) {
+		min-width: 108px;
 	}
 }
 
-/* ── Tablet and desktop: a centred card of material ─────────────────────── */
+/* ── A tablet held upright: everything larger, in the middle ─────────────────────────────────── */
 @media (min-width: 640px) and (min-height: 640px) {
 	.tuner {
-		align-items: center;
-		padding: max(env(safe-area-inset-top, 0px), var(--space-10))
-			max(env(safe-area-inset-right, 0px), var(--space-10))
-			max(env(safe-area-inset-bottom, 0px), var(--space-10))
-			max(env(safe-area-inset-left, 0px), var(--space-10));
+		padding-block: 56px 46px;
 	}
-	.tuner-card {
-		--chip-height: 84px;
-		justify-content: flex-start;
-		gap: var(--space-8);
-		max-width: 560px;
-		padding: var(--space-8);
+	.tuner__words {
+		width: min(100%, 568px);
+		min-height: 236px;
+		margin-inline: auto;
+		padding-top: var(--space-8);
 	}
-	.ring-section {
-		--status-pill-height: 50px;
-		--status-pill-font-size: 20px;
-		gap: var(--space-4);
+	.tuner__words .string-keys {
+		margin-top: var(--space-5);
 	}
-	.info-row {
-		font-size: 19px;
-		line-height: 26px;
+	.tuner__bar {
+		width: min(100%, 568px);
+		margin-inline: auto;
+		padding-top: var(--space-10);
 	}
 }
 
-/* Tablet portrait */
-@media (min-width: 640px) and (min-height: 640px) and (orientation: portrait) {
+/* ── Wider than high: the panel on the left, the rest on the right ───────────────────────────── */
+@media (min-width: 560px) and (min-aspect-ratio: 11 / 10) {
 	.tuner {
-		--ring-size: clamp(220px, calc(100dvh - 700px), 325px);
+		grid-template: 1fr auto auto 1fr / auto minmax(0, 411px);
+		justify-content: center;
+		column-gap: 44px;
+		padding-block: 10px;
+	}
+	.tuner__panel {
+		grid-area: 1 / 1 / -1 / 2;
+		width: min(calc((100dvh - 20px) * 374 / 500), 46vw);
+	}
+	.tuner__panel :deep(.lamp-panel) {
+		width: min(100cqw, 100cqh * 374 / 500);
+	}
+	.tuner__words {
+		grid-area: 2 / 2;
+		width: auto;
+		padding: 0;
+		margin: 0;
+	}
+	.tuner__bar {
+		grid-area: 3 / 2;
+		width: auto;
+		margin: 0;
+		padding: var(--space-8) 0 0;
 	}
 }
-
-/* Tablet landscape and desktop: two zones */
-@media (min-width: 640px) and (min-height: 640px) and (orientation: landscape) {
+@media (min-width: 640px) and (min-height: 640px) and (min-aspect-ratio: 11 / 10) {
 	.tuner {
-		--ring-size: clamp(220px, calc(100dvh - 400px), 351px);
+		grid-template-columns: auto minmax(0, 472px);
+		column-gap: 64px;
+		padding-block: 50px;
 	}
-	.tuner-card {
-		display: grid;
-		grid-template-columns: var(--ring-size) minmax(0, 1fr);
-		grid-template-rows: auto 1fr auto auto 1fr;
-		grid-template-areas:
-			'top top'
-			'ring .'
-			'ring chips'
-			'ring controls'
-			'ring .';
-		column-gap: var(--space-12);
-		row-gap: 0;
-		max-width: 1000px;
+	.tuner__panel {
+		width: min(calc((100dvh - 100px) * 374 / 500), 50vw);
 	}
-	.top-bar {
-		margin-bottom: var(--space-8);
-	}
-	.ring-section {
-		align-self: center;
-	}
-	.chips {
-		margin-bottom: 28px;
-	}
-	.is-complete .tuner-card {
-		grid-template-rows: auto 1fr auto 1fr;
-		grid-template-areas:
-			'top top'
-			'ring .'
-			'ring chips'
-			'ring .';
-	}
-}
-
-@media (min-width: 1280px) and (min-height: 760px) and (orientation: landscape) {
-	.tuner {
-		--ring-size: clamp(260px, calc(100dvh - 420px), 404px);
-	}
-	.tuner-card {
-		--chip-height: 96px;
-		max-width: 1120px;
-		padding: var(--space-10);
-	}
-	.chips {
-		margin-bottom: var(--space-8);
-	}
-	.ring-section {
-		--status-pill-height: 62px;
-		--status-pill-font-size: 24px;
-	}
-	.info-row {
-		font-size: 23px;
-		line-height: 32px;
+	.tuner__bar {
+		padding-top: var(--space-12, 48px);
 	}
 }
 </style>

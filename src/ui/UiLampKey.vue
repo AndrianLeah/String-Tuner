@@ -3,11 +3,9 @@
  * A key you press that has a picture: a small piece of the panel, with the picture lit on it. A
  * ring crosses its lamps from the finger, and some pictures move (lampKey.ts).
  */
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { LampField } from '../panel/field'
+import { computed, useTemplateRef } from 'vue'
 import type { LampIcon } from '../panel/lampIcons'
-import { useLampCanvas } from '../panel/useLampCanvas'
-import { drawKey, drawRing, keyMoves, keyShape } from './lampKey'
+import LampFace from './LampFace.vue'
 
 const props = withDefaults(
 	defineProps<{
@@ -26,45 +24,8 @@ const props = withDefaults(
 )
 
 const [width, height] = props.round ? [props.size, props.size] : [56, 48]
-const { layout, at } = keyShape(props.icon, width, height, props.round)
-const field = new LampField(layout.cols, layout.rows)
-/** A key that was not there before is drawn in; the others change when they are pressed */
-const since = ref<number | null>(
-	props.icon === 'close' || props.icon === 'stop' ? performance.now() : null,
-)
-let drawnAt = 0
-let finger: { x: number; y: number; since: number } | null = null
+const face = useTemplateRef('face')
 const inverted = computed(() => props.invert && props.active)
-
-const { wake } = useLampCanvas(useTemplateRef<HTMLCanvasElement>('canvas'), {
-	field,
-	layout,
-	colours: () =>
-		inverted.value ? { ink: '--text-inverse' } : { unlit: '--lamp-key', ink: '--text-primary' },
-	frame(now, still) {
-		const moment = { now, since: since.value, active: props.active === true, still }
-		field.begin()
-		drawKey(field.put, props.icon, at, moment)
-		if (finger && !still && !drawRing(field.put, layout, finger, now)) finger = null
-		const changing = field.step(Math.min(50, now - drawnAt), still)
-		drawnAt = now
-		return changing || (finger !== null && !still) || keyMoves(props.icon, moment)
-	},
-})
-
-watch(
-	() => props.active,
-	() => {
-		since.value = performance.now()
-		wake()
-	},
-)
-
-function onPress(event: PointerEvent) {
-	const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
-	finger = { x: event.clientX - box.left, y: event.clientY - box.top, since: performance.now() }
-	wake()
-}
 </script>
 
 <template>
@@ -76,9 +37,18 @@ function onPress(event: PointerEvent) {
 		:aria-label="label"
 		:title="label"
 		:aria-pressed="active"
-		@pointerdown="onPress"
+		@pointerdown="face?.press($event)"
 	>
-		<canvas ref="canvas" aria-hidden="true" />
+		<LampFace
+			ref="face"
+			:icon="icon"
+			:width="width"
+			:height="height"
+			:round="round"
+			:active="active"
+			:look="inverted ? 'inverse' : 'key'"
+			:enters="icon === 'close'"
+		/>
 	</button>
 </template>
 
@@ -103,11 +73,6 @@ function onPress(event: PointerEvent) {
 }
 .is-inverted {
 	background: var(--text-primary);
-}
-.ui-lamp-key canvas {
-	display: block;
-	width: 100%;
-	height: 100%;
 }
 @media (hover: hover) {
 	.ui-lamp-key:hover:not(:disabled, .is-inverted) {

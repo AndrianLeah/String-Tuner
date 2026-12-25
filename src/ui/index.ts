@@ -1,4 +1,5 @@
 // The design system: import components from here, and import './ui/index.css' once at start-up.
+export { default as LampFace } from './LampFace.vue'
 export { default as UiButton } from './UiButton.vue'
 export { default as UiDialog } from './UiDialog.vue'
 export { default as UiIcon } from './UiIcon.vue'

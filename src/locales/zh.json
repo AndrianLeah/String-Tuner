@@ -10,10 +10,25 @@
 		"hintInRange": "保持…",
 		"start": "开始",
 		"starting": "正在启动…",
-		"stop": "停止"
+		"stop": "停止",
+		"ready": "准备调音",
+		"hearString": "点按琴弦可试听",
+		"hearNote": "点按音名可试听",
+		"playing": "正在播放 {note}",
+		"playNote": "弹一个音",
+		"anyNote": "任意音高",
+		"pluckString": "拨动第 {n} 弦",
+		"locked": "已锁定。点按 {note} 解锁",
+		"stringLocked": "第 {n} 弦，已锁定",
+		"nearest": "最接近的音",
+		"inTune": "已调准",
+		"inTuneNote": "已调准",
+		"withCapo": "{name}，变调夹 {n} 品",
+		"stringKey": "第 {n} 弦，{note}"
 	},
 	"tuning": {
-		"mine": "我的调弦"
+		"mine": "我的调弦",
+		"chromatic": "半音阶"
 	},
 	"mic": {
 		"asking": {

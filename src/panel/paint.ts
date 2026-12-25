@@ -136,9 +136,11 @@ export function createPainter(canvas: HTMLCanvasElement, layout: LampLayout): Pa
 	}
 }
 
-/** A colour from the design tokens: #RRGGBB or #RRGGBBAA */
+/** A colour from the design tokens: #RRGGBB or #RRGGBBAA, or as short as the build makes them */
 export function readColour(styles: CSSStyleDeclaration, token: string): Colour {
-	const hex = styles.getPropertyValue(token).trim()
+	const written = styles.getPropertyValue(token).trim()
+	const isShort = written.length <= 5
+	const hex = isShort ? written.replace(/[\da-f]/gi, (digit) => digit + digit) : written
 	const part = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16) || 0
 	return [part(1), part(3), part(5), hex.length > 7 ? part(7) / 255 : 1]
 }

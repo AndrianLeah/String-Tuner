@@ -35,7 +35,7 @@ function screen() {
 		wrapper,
 		text: () => wrapper.text(),
 		async press() {
-			await wrapper.find('.controls .ui-button').trigger('click')
+			await wrapper.find('.start-key').trigger('click')
 			await vi.advanceTimersByTimeAsync(50)
 		},
 	}
@@ -189,7 +189,7 @@ describe('what the player reads', () => {
 		await press()
 		expect(wrapper.find('[role="alert"]').text()).toContain('The microphone is blocked')
 		expect(text()).toContain('Tap the icon next to the web address')
-		expect(wrapper.find('.controls .ui-button').text()).toBe('Try again')
+		expect(wrapper.find('.start-key').text()).toBe('Try again')
 		expect(text()).not.toContain('BROWSER WORDS')
 
 		installFakeAudio(new VirtualInstrument())

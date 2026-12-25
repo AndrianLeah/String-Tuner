@@ -10,10 +10,25 @@
 		"hintInRange": "Hold steady…",
 		"start": "Start",
 		"starting": "Starting…",
-		"stop": "Stop"
+		"stop": "Stop",
+		"ready": "Ready to tune",
+		"hearString": "Tap a string to hear it",
+		"hearNote": "Tap a note to hear it",
+		"playing": "Playing {note}",
+		"playNote": "Play a note",
+		"anyNote": "Any note",
+		"pluckString": "Pluck string {n}",
+		"locked": "Locked. Tap {note} to unlock",
+		"stringLocked": "String {n}, locked",
+		"nearest": "Nearest note",
+		"inTune": "In tune",
+		"inTuneNote": "In tune",
+		"withCapo": "{name}, capo {n}",
+		"stringKey": "String {n}, {note}"
 	},
 	"tuning": {
-		"mine": "My tuning"
+		"mine": "My tuning",
+		"chromatic": "Chromatic"
 	},
 	"mic": {
 		"asking": {
