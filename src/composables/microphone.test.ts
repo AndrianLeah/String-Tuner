@@ -158,6 +158,17 @@ describe('the sound stops without a word', () => {
 		expect(session.tuner.isListening.value).toBe(false)
 		expect(session.tuner.problem.value).toBe('silent')
 	})
+
+	it('…and the session is over: no string is left on the screen', async () => {
+		const session = await openTuner(GUITAR, { noise: 0 })
+		session.pluck(1, { duration: 1.8 })
+		session.run(1600)
+		expect(session.tuner.tunedStrings.value.size).toBe(1)
+		session.run(9000)
+		expect(session.tuner.problem.value).toBe('silent')
+		expect(session.tuner.tunedStrings.value.size).toBe(0)
+		expect(session.tuner.stringIndex.value).toBeNull()
+	})
 })
 
 it('starting again clears the problem', async () => {
