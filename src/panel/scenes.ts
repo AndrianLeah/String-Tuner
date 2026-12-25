@@ -3,6 +3,7 @@
  * of the tuner. No canvas and no Vue. The drawing's own logic (mockup/build/panel.py), checked
  * lamp for lamp by scenes.test.ts.
  */
+import { SOLFEGE, type NoteNames } from '../data/tunings'
 import {
 	BAR,
 	CHECK,
@@ -32,7 +33,6 @@ export type Tone = typeof INK | typeof OFF | typeof OK
 export type Put = (col: number, row: number, tone: Tone, light: number) => void
 
 export type PanelView = 'needle' | 'strobe' | 'graph'
-export type NoteNames = 'letters' | 'solfege'
 
 export interface PanelState {
 	/**
@@ -97,15 +97,6 @@ const GRAPH_LINE = 34
 const GRAPH_REACH = 13
 export const TRACE_LENGTH = 31
 
-const SOLFEGE: Record<Letter, string> = {
-	C: 'Do',
-	D: 'Re',
-	E: 'Mi',
-	F: 'Fa',
-	G: 'Sol',
-	A: 'La',
-	B: 'Si',
-}
 /** Names keep to the first 28 columns; the sign and the octave come after */
 const NAME_WIDTH = 28
 
@@ -146,7 +137,7 @@ function place(lamps: Lamps, x: number, y: number, tone: Tone, light: number, pu
 function drawNote({ note, sign, octave, names }: PanelState, tone: Tone, put: Put) {
 	if (note === null) return
 	if (names === 'solfege') {
-		const name = spell(SOLFEGE[note as Letter], false)
+		const name = spell(SOLFEGE[note], false)
 		place(name, Math.floor((NAME_WIDTH - widthOf(name)) / 2), TOP + 2, tone, 1, put)
 	} else {
 		place(LETTERS[note as Letter], 8, TOP, tone, 1, put)
@@ -206,7 +197,7 @@ function drawSmall(state: PanelState, phase: number, put: Put) {
 	const tone = inTune ? OK : INK
 	if (note !== null) {
 		const word = names === 'solfege'
-		const name = word ? spell(SOLFEGE[note as Letter], true) : SMALL_LETTERS[note as Letter]
+		const name = word ? spell(SOLFEGE[note], true) : SMALL_LETTERS[note as Letter]
 		const left = word ? 2 : 9
 		const right = left + (word ? widthOf(name) : 11)
 		place(name, left, TOP, tone, 1, put)

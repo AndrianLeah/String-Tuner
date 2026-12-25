@@ -7,7 +7,7 @@
  */
 import { readonly, ref, watch, type Ref } from 'vue'
 import type { TuningPreset } from '../data/tunings'
-import { createTunerEngine, type TunerHint } from '../tuner/engine'
+import { ACCEPT_CENTS, createTunerEngine, type TunerHint } from '../tuner/engine'
 import { createSessionLog } from '../tuner/sessionLog'
 import { useScreenOn } from './useScreenOn'
 import { useAudioCapture, type AudioFrame, type MicProblem } from './useAudioCapture'
@@ -20,7 +20,10 @@ const ALL_TUNED_RESET_MS = 2000
 const LEVEL_MIN_DB = -60
 const LEVEL_MAX_DB = -10
 
-export function useTuner(activeTuning: Ref<TuningPreset>) {
+export function useTuner(
+	activeTuning: Ref<TuningPreset>,
+	toleranceCents: Ref<number> = ref(ACCEPT_CENTS),
+) {
 	const { isCapturing, problem, startCapture, stopCapture, setTarget, setRange } = useAudioCapture()
 
 	useScreenOn(isCapturing)
@@ -80,6 +83,9 @@ export function useTuner(activeTuning: Ref<TuningPreset>) {
 		setRange(engine.range)
 		resetState()
 	})
+
+	// How near counts as in tune: at once, on the string being tuned
+	watch(toleranceCents, engine.setTolerance, { immediate: true })
 
 	// The microphone went away while listening: the session is over
 	watch(

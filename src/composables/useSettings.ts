@@ -1,6 +1,9 @@
 import { ref, watch } from 'vue'
-import { CONCERT_PITCH } from '../data/tunings'
+import { CONCERT_PITCH, type NoteNames } from '../data/tunings'
+import type { PanelView } from '../panel/scenes'
 import { browserStorage, renameKey } from '../services/storage'
+
+export type { NoteNames, PanelView }
 
 const STORAGE_KEY = 'string-tuner-settings'
 /** The key the settings had before it was renamed: anything saved there moves to STORAGE_KEY */
@@ -9,16 +12,28 @@ const OLD_STORAGE_KEY = 'accordatore_settings'
 export type AppLanguage = 'en' | 'it' | 'zh'
 export type AppTheme = 'dark' | 'light'
 
-/** The reference pitches (A4) the tuner can be calibrated to, in 1 Hz steps, as on pedal tuners */
-export const MIN_REFERENCE_PITCH = 436
-export const MAX_REFERENCE_PITCH = 445
-export const DEFAULT_REFERENCE_PITCH = CONCERT_PITCH
+/** The reference pitches (A4) the tuner can be calibrated to, in 1 Hz steps */
+export const MIN_REFERENCE_PITCH = 400
+export const MAX_REFERENCE_PITCH = 480
+/** The frets a capo can be on; 0 is no capo */
+export const MAX_CAPO = 12
+export const TOLERANCES = [1, 3, 5] as const
+export const PANEL_VIEWS = ['needle', 'strobe', 'graph'] as const satisfies readonly PanelView[]
 
 export interface AppSettings {
 	theme: AppTheme
 	language: AppLanguage
-	/** The frequency of A4 (Hz) every string is tuned to: a whole number from 436 to 445 */
+	/** The frequency of A4 (Hz) every string is tuned to: a whole number from 400 to 480 */
 	referencePitch: number
+	/** In tune within this many cents either way */
+	toleranceCents: (typeof TOLERANCES)[number]
+	/** The fret the capo is on, 0 for none: every string sounds that many semitones higher */
+	capo: number
+	noteNames: NoteNames
+	/** How the panel shows the pitch */
+	view: PanelView
+	/** Vibrate when a string is in tune, on devices that can */
+	vibrate: boolean
 }
 
 function getSystemTheme(): AppTheme {
@@ -32,74 +47,81 @@ function getSystemLanguage(): AppLanguage {
 	return 'en'
 }
 
-function isReferencePitch(value: unknown): value is number {
-	return (
-		typeof value === 'number' &&
-		Number.isInteger(value) &&
-		value >= MIN_REFERENCE_PITCH &&
-		value <= MAX_REFERENCE_PITCH
-	)
+const oneOf =
+	<T>(...values: readonly T[]) =>
+	(value: unknown): value is T =>
+		values.includes(value as T)
+
+const wholeFrom =
+	(low: number, high: number) =>
+	(value: unknown): value is number =>
+		Number.isInteger(value) && (value as number) >= low && (value as number) <= high
+
+/** What each setting may be: anything else in the storage is replaced by its default */
+const isGood: { [K in keyof AppSettings]: (value: unknown) => value is AppSettings[K] } = {
+	theme: oneOf<AppTheme>('dark', 'light'),
+	language: oneOf<AppLanguage>('en', 'it', 'zh'),
+	referencePitch: wholeFrom(MIN_REFERENCE_PITCH, MAX_REFERENCE_PITCH),
+	toleranceCents: oneOf(...TOLERANCES),
+	capo: wholeFrom(0, MAX_CAPO),
+	noteNames: oneOf<NoteNames>('letters', 'solfege'),
+	view: oneOf(...PANEL_VIEWS),
+	vibrate: oneOf(true, false),
+}
+
+const defaults = (): AppSettings => ({
+	theme: getSystemTheme(),
+	language: getSystemLanguage(),
+	referencePitch: CONCERT_PITCH,
+	toleranceCents: 3,
+	capo: 0,
+	noteNames: 'letters',
+	view: 'needle',
+	vibrate: true,
+})
+
+function readSaved(): Partial<Record<keyof AppSettings, unknown>> {
+	try {
+		renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
+		return JSON.parse(browserStorage.get(STORAGE_KEY) ?? '{}') ?? {}
+	} catch {
+		return {} // Corrupt data
+	}
 }
 
 function load(): AppSettings {
-	try {
-		renameKey(browserStorage, OLD_STORAGE_KEY, STORAGE_KEY)
-		const raw = browserStorage.get(STORAGE_KEY)
-		if (raw) {
-			const parsed = JSON.parse(raw) as Partial<AppSettings>
-			return {
-				theme:
-					parsed.theme === 'light' || parsed.theme === 'dark' ? parsed.theme : getSystemTheme(),
-				language:
-					parsed.language === 'en' || parsed.language === 'it' || parsed.language === 'zh'
-						? parsed.language
-						: getSystemLanguage(),
-				// Missing in settings saved before the calibration existed: standard pitch
-				referencePitch: isReferencePitch(parsed.referencePitch)
-					? parsed.referencePitch
-					: DEFAULT_REFERENCE_PITCH,
-			}
-		}
-	} catch {
-		// Corrupt data — fall through to defaults
+	const saved = readSaved()
+	const settings = defaults()
+	const take = <K extends keyof AppSettings>(key: K) => {
+		const value = saved[key]
+		if (isGood[key](value)) settings[key] = value as AppSettings[K]
 	}
-	return {
-		theme: getSystemTheme(),
-		language: getSystemLanguage(),
-		referencePitch: DEFAULT_REFERENCE_PITCH,
-	}
-}
-
-function save(settings: AppSettings) {
-	browserStorage.set(STORAGE_KEY, JSON.stringify(settings))
+	for (const key of Object.keys(settings) as (keyof AppSettings)[]) take(key)
+	return settings
 }
 
 // Singleton reactive state
 const settings = ref<AppSettings>(load())
 
-watch(settings, (val) => save(val), { deep: true })
+watch(settings, (value) => browserStorage.set(STORAGE_KEY, JSON.stringify(value)), { deep: true })
+
+/** A whole number, no further than the limits of its setting */
+function toLimits(key: keyof AppSettings, value: number): number {
+	const whole = Math.round(value)
+	if (key === 'capo') return Math.min(MAX_CAPO, Math.max(0, whole))
+	if (key !== 'referencePitch') return value
+	return Math.min(MAX_REFERENCE_PITCH, Math.max(MIN_REFERENCE_PITCH, whole))
+}
 
 export function useSettings() {
-	function setTheme(theme: AppTheme) {
-		settings.value = { ...settings.value, theme }
+	/** Change one setting. Numbers stop at their limits; anything else that is not good is ignored */
+	function setSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]) {
+		const next = typeof value === 'number' ? toLimits(key, value) : value
+		if (!isGood[key](next) || next === settings.value[key]) return
+		settings.value = { ...settings.value, [key]: next }
 	}
 
-	function setLanguage(language: AppLanguage) {
-		settings.value = { ...settings.value, language }
-	}
-
-	/** Calibrate to A4 = `hz`, rounded to a whole hertz and kept within 436–445 Hz */
-	function setReferencePitch(hz: number) {
-		if (!Number.isFinite(hz)) return
-		const referencePitch = Math.min(
-			MAX_REFERENCE_PITCH,
-			Math.max(MIN_REFERENCE_PITCH, Math.round(hz)),
-		)
-		if (referencePitch === settings.value.referencePitch) return
-		settings.value = { ...settings.value, referencePitch }
-	}
-
-	return { settings, setTheme, setLanguage, setReferencePitch }
+	return { settings, setSetting }
 }
 
 /** Read-only snapshot for module-level initialisation (e.g. i18n.ts) */

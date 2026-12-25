@@ -1,4 +1,4 @@
-const NOTE_ORDER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
+export const NOTE_ORDER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
 
 const SHARP_TO_FLAT: Record<string, string> = {
 	'C#': 'Db',
@@ -20,10 +20,14 @@ export function noteToFrequency(note: string, octave: number): number {
 export interface TuningString {
 	note: string
 	octave: number
+	/** Where the string has to be, its `cents` included */
 	frequency: number
+	/** How far from the note it is meant to be, −50 to 50: only in tunings made by the player */
+	cents?: number
 }
 
-export type InstrumentCategory = 'guitar' | 'ukulele' | 'bass' | 'violin'
+export const INSTRUMENT_CATEGORIES = ['guitar', 'ukulele', 'bass', 'violin'] as const
+export type InstrumentCategory = (typeof INSTRUMENT_CATEGORIES)[number]
 
 export interface TuningPreset {
 	id: string
@@ -69,6 +73,51 @@ export function calibrateTuning(tuning: TuningPreset, referencePitch: number): T
 	return {
 		...tuning,
 		tuning: tuning.tuning.map((s) => ({ ...s, frequency: s.frequency * ratio })),
+	}
+}
+
+/**
+ * The tuning with a capo on fret `frets`: what the strings then sound, so what the tuner has to
+ * hear. Any note is any note: the chromatic tuning does not change.
+ */
+export function applyCapo(tuning: TuningPreset, frets: number): TuningPreset {
+	if (frets === 0 || tuning.chromatic) return tuning
+	return {
+		...tuning,
+		tuning: tuning.tuning.map((string) => {
+			const semitones =
+				NOTE_ORDER.indexOf(string.note as (typeof NOTE_ORDER)[number]) + 12 * string.octave + frets
+			return {
+				...string,
+				note: NOTE_ORDER[semitones % 12],
+				octave: Math.floor(semitones / 12),
+				frequency: string.frequency * 2 ** (frets / 12),
+			}
+		}),
+	}
+}
+
+export type NoteNames = 'letters' | 'solfege'
+
+export const SOLFEGE: Record<string, string> = {
+	C: 'Do',
+	D: 'Re',
+	E: 'Mi',
+	F: 'Fa',
+	G: 'Sol',
+	A: 'La',
+	B: 'Si',
+}
+
+/** A note as the player calls it, its sign apart: the font does not have ♯ and ♭ */
+export function noteName(
+	note: string,
+	{ flats = false, names }: { flats?: boolean; names: NoteNames },
+): { name: string; sign: '♯' | '♭' | null } {
+	const [letter, mark] = formatNote(note, flats)
+	return {
+		name: names === 'solfege' ? SOLFEGE[letter] : letter,
+		sign: mark === '#' ? '♯' : mark === 'b' ? '♭' : null,
 	}
 }
 

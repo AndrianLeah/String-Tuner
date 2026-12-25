@@ -1,5 +1,5 @@
 import { computed, readonly, ref, watch } from 'vue'
-import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
+import { applyCapo, calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import { browserStorage, renameKey } from '../services/storage'
 import { useSettings } from './useSettings'
 
@@ -56,13 +56,14 @@ export function useConfig() {
 	)
 	// Its own computed, so a change of theme or language leaves the tuning (and the tuner) alone
 	const referencePitch = computed(() => settings.value.referencePitch)
+	const capo = computed(() => settings.value.capo)
 
 	/**
-	 * The chosen tuning with every string calibrated to the reference pitch (A4) of the settings.
-	 * A new reference gives a new tuning object, which re-aims a running tuner (see useTuner).
+	 * The chosen tuning as it has to sound: up by the capo, and calibrated to the reference pitch
+	 * (A4), both from the settings. A new capo or reference gives a new tuning object, which re-aims a running tuner (see useTuner).
 	 */
 	const activeTuning = computed<TuningPreset>(() =>
-		calibrateTuning(selectedTuning.value, referencePitch.value),
+		calibrateTuning(applyCapo(selectedTuning.value, capo.value), referencePitch.value),
 	)
 
 	function selectTuning(id: string) {

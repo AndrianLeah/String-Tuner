@@ -10,7 +10,8 @@ import { noteToFrequency, PRESET_TUNINGS, type TuningPreset } from '../data/tuni
 import { useConfig } from './useConfig'
 import { useSettings } from './useSettings'
 
-const { settings, setReferencePitch, setTheme, setLanguage } = useSettings()
+const { settings, setSetting } = useSettings()
+const setReferencePitch = (hz: number) => setSetting('referencePitch', hz)
 const preset = (id: string) => PRESET_TUNINGS.find((t) => t.id === id) as TuningPreset
 
 /** Every new tuning object `activeTuning` gives from now on */
@@ -23,6 +24,7 @@ function watchTunings() {
 
 afterEach(() => {
 	setReferencePitch(440)
+	setSetting('capo', 0)
 	useConfig().selectTuning('std6')
 })
 
@@ -65,11 +67,23 @@ describe('activeTuning', () => {
 		expect(tunings.mock.calls[1][0]).toBe(preset('std6'))
 	})
 
+	it('goes up with the capo, before the reference pitch', async () => {
+		const tunings = watchTunings()
+		setSetting('capo', 2)
+		await nextTick()
+		expect(tunings).toHaveBeenCalledTimes(1)
+		setReferencePitch(432)
+		const { activeTuning } = useConfig()
+		expect(activeTuning.value.id).toBe('std6')
+		expect(activeTuning.value.tuning[1]).toMatchObject({ note: 'B', octave: 2 })
+		expect(activeTuning.value.tuning[1].frequency).toBeCloseTo((123.4708 * 432) / 440, 3)
+	})
+
 	it('stays the same tuning when the theme or the language changes', async () => {
 		setReferencePitch(443)
 		const tunings = watchTunings()
-		setTheme(settings.value.theme === 'dark' ? 'light' : 'dark')
-		setLanguage(settings.value.language === 'it' ? 'en' : 'it')
+		setSetting('theme', settings.value.theme === 'dark' ? 'light' : 'dark')
+		setSetting('language', settings.value.language === 'it' ? 'en' : 'it')
 		await nextTick()
 		expect(tunings).not.toHaveBeenCalled()
 	})

@@ -15,7 +15,7 @@ import { UiSection, UiSegmentedControl, UiSheet, UiStepper, type SegmentOption }
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { isDark, setTheme } = useTheme()
-const { settings, setLanguage, setReferencePitch } = useSettings()
+const { settings, setSetting } = useSettings()
 
 const themeOptions = computed<SegmentOption<AppTheme>[]>(() => [
 	{ value: 'light', label: t('settings.light'), icon: 'sun' },
@@ -36,14 +36,14 @@ const language = computed<AppLanguage>({
 	get: () => i18n.global.locale.value as AppLanguage,
 	set: (lang) => {
 		i18n.global.locale.value = lang
-		setLanguage(lang)
+		setSetting('language', lang)
 	},
 })
 
 // The pitch of A4 the strings are tuned to, as on a pedal tuner: every target follows it
 const referencePitch = computed<number>({
 	get: () => settings.value.referencePitch,
-	set: setReferencePitch,
+	set: (hz) => setSetting('referencePitch', hz),
 })
 </script>
 

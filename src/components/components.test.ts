@@ -167,31 +167,31 @@ describe('TuningSelector', () => {
 })
 
 describe('SettingsMenu', () => {
-	const { settings, setReferencePitch } = useSettings()
+	const { settings, setSetting } = useSettings()
 	const open = () => mount(SettingsMenu, { global: { plugins: [i18n] }, attachTo: document.body })
 	const savedPitch = () =>
 		JSON.parse(localStorage.getItem('string-tuner-settings') ?? '{}').referencePitch
 
 	beforeEach(() => {
 		i18n.global.locale.value = 'en'
-		setReferencePitch(440)
+		setSetting('referencePitch', 440)
 	})
 
-	it('shows the reference pitch, A4 = 440 Hz, as a spin button from 436 to 445 Hz', () => {
+	it('shows the reference pitch, A4 = 440 Hz, as a spin button from 400 to 480 Hz', () => {
 		const menu = open()
 		const pitch = menu.find('[role=spinbutton]')
 		expect(pitch.attributes()).toMatchObject({
 			'aria-label': 'Reference pitch',
 			'aria-valuenow': '440',
-			'aria-valuemin': '436',
-			'aria-valuemax': '445',
+			'aria-valuemin': '400',
+			'aria-valuemax': '480',
 			'aria-valuetext': 'A4 = 440 Hz',
 		})
 		expect(pitch.text()).toBe('A4 = 440 Hz')
 		menu.unmount()
 	})
 
-	it('steps it 1 Hz at a time, within 436–445 Hz, and saves it', async () => {
+	it('steps it 1 Hz at a time, within 400–480 Hz, and saves it', async () => {
 		const menu = open()
 		const pitch = menu.find('[role=spinbutton]')
 		const raise = menu.find('button[aria-label="Raise by 1 Hz"]')
@@ -204,14 +204,14 @@ describe('SettingsMenu', () => {
 		expect(savedPitch()).toBe(442)
 
 		await pitch.trigger('keydown', { key: 'End' })
-		expect(pitch.attributes('aria-valuetext')).toBe('A4 = 445 Hz')
+		expect(pitch.attributes('aria-valuetext')).toBe('A4 = 480 Hz')
 		expect(raise.attributes('disabled')).toBeDefined()
 
 		await pitch.trigger('keydown', { key: 'Home' })
 		await lower.trigger('click') // dimmed at 436 Hz
-		expect(pitch.text()).toBe('A4 = 436 Hz')
+		expect(pitch.text()).toBe('A4 = 400 Hz')
 		expect(lower.attributes('disabled')).toBeDefined()
-		expect(savedPitch()).toBe(436)
+		expect(savedPitch()).toBe(400)
 		menu.unmount()
 	})
 
