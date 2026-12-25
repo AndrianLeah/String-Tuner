@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { calibrateTuning, PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import type { PitchRange } from '../tuner/pluck'
+import { createTunerEngine } from '../tuner/engine'
 import type { AudioFrame } from './useAudioCapture'
 import { useTuner } from './useTuner'
 
@@ -225,6 +226,28 @@ describe('a string held in tune', () => {
 	})
 })
 
+it.each([
+	[1, 0.9, 1.4, 2.2],
+	[5, 4.8, 5.6, 6.3],
+])(
+	'with a tolerance of ±%i cents: in at %f, still in at %f, out at %f',
+	(cents, enter, stay, out) => {
+		const log = { add() {}, clear() {}, print() {} }
+		const engine = createTunerEngine(GUITAR, { log, onAllTuned() {} })
+		engine.setTolerance(cents)
+		engine.process({ ...SILENCE, onset: E2 }, 0)
+		let now = 0
+		const hintAt = (offset: number) => {
+			for (let i = 0; i < 30; i++) engine.process(note(E2, offset), (now += 16))
+			return engine.display.hint
+		}
+		expect(hintAt(stay)).toBe('too-high')
+		expect(hintAt(enter)).toBe('in-range')
+		expect(hintAt(stay)).toBe('in-range')
+		expect(hintAt(out)).toBe('too-high')
+	},
+)
+
 describe('a string out of tune', () => {
 	it('30 cents sharp: says "tune down" and never confirms', async () => {
 		const { tuner } = await setup()
@@ -274,9 +297,10 @@ describe('a string out of tune', () => {
 	it('a string that hovered just off needs its full second in tune once it comes in', async () => {
 		const { tuner } = await setup()
 		await feed(note(E2, 6), 2000)
-		await feed(note(E2), 600)
+		await feed(note(E2), 900)
 		expect(tuner.tunedStrings.value.has(0)).toBe(false)
 
+		// …counted from when it is seen to have stopped coming down (0.4 s)
 		await feed(note(E2), 600)
 		expect(tuner.tunedStrings.value.has(0)).toBe(true)
 	})

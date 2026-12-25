@@ -26,9 +26,10 @@
  *    at this string's period (B3 and E4 make an E2).
  * Readings pass a 5-reading median (one wrong frame never shows) and a smoother that follows a
  * peg being turned at once and holds the needle steady otherwise, trusting readings more the
- * better their harmonics agree (noise pulls each its own way). The string is in tune within
- * ±ACCEPT_CENTS (and stays so until it drifts past ±RELEASE_CENTS, so the colour does not
- * flicker at the edge), and is confirmed after cfg.stableMs in tune. The values the UI shows are
+ * better their harmonics agree (noise pulls each its own way). The string is in tune within the
+ * tolerance (±ACCEPT_CENTS unless changed; it stays so until it drifts one cent past it, so the
+ * colour does not flicker at the edge), and is confirmed after cfg.stableMs in tune. While its
+ * pitch is falling out of the tolerance (src/tuner/settle.ts) that time runs backwards. The values the UI shows are
  * kept in `display`, written at most every DISPLAY_INTERVAL_MS (~30 fps).
  */
 import type { AudioFrame } from '../composables/useAudioCapture'
@@ -38,6 +39,7 @@ import { instrumentConfig, type InstrumentConfig } from './instruments'
 import { centsOff, frequencyAt, median } from './pitch'
 import type { PitchRange } from './pluck'
 import type { SessionLog } from './sessionLog'
+import { createSettleTracker } from './settle'
 
 /**
  * In tune: within ±3 cents (it was ±8, wide enough for two strings to beat audibly against each
@@ -45,8 +47,8 @@ import type { SessionLog } from './sessionLog'
  * not the tuner's error.
  */
 export const ACCEPT_CENTS = 3
-/** Once in tune, the reading may drift this far before it counts as off again */
-const RELEASE_CENTS = 4
+/** Once in tune, the reading may drift this much further before it counts as off again */
+const RELEASE_EXTRA_CENTS = 1
 /** A pitch this close to an octave above the string is its 2nd harmonic */
 const OCTAVE_FOLD_CENTS = 300
 /** How far (cents) beyond the lowest and the highest string a note still belongs to them */
@@ -158,6 +160,8 @@ export interface TunerEngine {
 	toggleLock(index: number): void
 	/** Use another tuning, with its instrument's settings, from the start */
 	setTuning(tuning: TuningPreset): void
+	/** In tune within this many cents either way */
+	setTolerance(cents: number): void
 	/** Back to the start: no string yet, nothing locked, nothing tuned */
 	reset(): void
 	resetCounters(): void
@@ -179,6 +183,8 @@ export function createTunerEngine(
 	let tuning = initialTuning
 	let cfg = instrumentConfig(tuning.category)
 	let range = rangeOf(tuning)
+	let tolerance = ACCEPT_CENTS
+	const settling = createSettleTracker()
 
 	const display: TunerDisplay = {
 		frequency: null,
@@ -235,6 +241,7 @@ export function createTunerEngine(
 		inTune = false
 		inTuneMs = 0
 		offSince = null
+		settling.reset()
 	}
 
 	/** Read string `index` from here on, with nothing on the screen yet */
@@ -374,8 +381,7 @@ export function createTunerEngine(
 		// A note after a silence starts afresh; within one note, time runs from reading to reading
 		let dt = tickMs
 		if (lastReadingTime === null || now - lastReadingTime > SIGNAL_HOLD_MS) {
-			recent = []
-			smoothed = null
+			startReading()
 		} else if (now - lastReadingTime <= TRACKING_GAP_MS) {
 			dt = Math.min(MAX_TICK_MS, now - lastReadingTime)
 		}
@@ -394,10 +400,14 @@ export function createTunerEngine(
 		}
 
 		const off = Math.abs(smoothed)
-		inTune = recent.length >= MIN_READINGS_IN_TUNE && off <= (inTune ? RELEASE_CENTS : ACCEPT_CENTS)
+		inTune =
+			recent.length >= MIN_READINGS_IN_TUNE &&
+			off <= (inTune ? tolerance + RELEASE_EXTRA_CENTS : tolerance)
+		settling.add(filtered, now)
 		if (inTune) {
 			offSince = null
-			inTuneMs += dt
+			// Falling out of tune: the time runs backwards, rather than starting over at every wobble
+			inTuneMs = settling.fallsOut(smoothed, tolerance) ? Math.max(0, inTuneMs - dt) : inTuneMs + dt
 		} else {
 			if (offSince === null) offSince = now
 			if (now - offSince >= STABILITY_RESET_MS) inTuneMs = 0
@@ -510,6 +520,9 @@ export function createTunerEngine(
 		counters,
 		process,
 		toggleLock,
+		setTolerance(cents) {
+			tolerance = cents
+		},
 		setTuning(next) {
 			tuning = next
 			cfg = instrumentConfig(next.category)
