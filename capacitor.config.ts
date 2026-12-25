@@ -4,15 +4,8 @@ const config: CapacitorConfig = {
 	appId: 'com.stringtuner.app',
 	appName: 'String Tuner',
 	webDir: 'dist',
-	plugins: {
-		SplashScreen: {
-			launchShowDuration: 1200,
-			launchAutoHide: true,
-			backgroundColor: '#050508',
-			androidSplashResourceName: 'splash',
-			showSpinner: false,
-		},
-	},
+	// What shows between the splash screen and the first drawing of the page
+	backgroundColor: '#1C1F21',
 }
 
 export default config
