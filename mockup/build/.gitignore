@@ -1,0 +1,6 @@
+__pycache__/
+png/
+*.json
+*.log
+build.figcraft
+tokens.figcraft
