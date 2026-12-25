@@ -424,7 +424,7 @@ const tuningName = computed(() => {
 		width: min(calc((100dvh - 100px) * 374 / 500), 50vw);
 	}
 	.tuner__bar {
-		padding-top: var(--space-12, 48px);
+		padding-top: calc(2 * var(--space-6));
 	}
 }
 </style>

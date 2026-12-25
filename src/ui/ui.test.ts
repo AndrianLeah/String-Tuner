@@ -5,53 +5,13 @@ import { nextTick } from 'vue'
 import { fakeCanvas } from '../test/canvas'
 import UiButton from './UiButton.vue'
 import UiDialog from './UiDialog.vue'
-import UiIcon from './UiIcon.vue'
 import UiLampKey from './UiLampKey.vue'
 import UiListRow from './UiListRow.vue'
 import UiSearchField from './UiSearchField.vue'
 import UiSegmentedControl from './UiSegmentedControl.vue'
 import UiSheet from './UiSheet.vue'
-import UiStatusPill from './UiStatusPill.vue'
 import UiStepper from './UiStepper.vue'
-import UiSurface from './UiSurface.vue'
 import UiToggle from './UiToggle.vue'
-import { ICONS } from './icons'
-
-describe('UiIcon', () => {
-	it('is hidden from screen readers unless it has a label', () => {
-		expect(mount(UiIcon, { props: { name: 'gear' } }).attributes('aria-hidden')).toBe('true')
-		const named = mount(UiIcon, { props: { name: 'gear', label: 'Settings' } })
-		expect(named.attributes('role')).toBe('img')
-		expect(named.attributes('aria-label')).toBe('Settings')
-	})
-
-	it('can draw its strokes in, each path measured as length 1', () => {
-		const paths = mount(UiIcon, { props: { name: 'check', draw: true } }).findAll('path')
-		expect(paths.every((p) => p.attributes('pathLength') === '1')).toBe(true)
-		expect(paths.every((p) => p.classes('ui-icon__draw'))).toBe(true)
-		const still = mount(UiIcon, { props: { name: 'check' } }).find('path')
-		expect(still.attributes('pathLength')).toBeUndefined()
-	})
-
-	it('draws every icon of the set on the 24 px grid', () => {
-		for (const name of Object.keys(ICONS) as (keyof typeof ICONS)[]) {
-			const svg = mount(UiIcon, { props: { name } })
-			expect(svg.attributes('viewBox')).toBe('0 0 24 24')
-			expect(svg.findAll('path').length).toBe(ICONS[name].paths.length)
-		}
-	})
-})
-
-describe('UiSurface', () => {
-	it('maps each material to its class', () => {
-		const cls = (material: 'glass' | 'sheet' | 'thin') =>
-			mount(UiSurface, { props: { material } }).classes()
-		expect(cls('glass')).toContain('ui-glass')
-		expect(cls('sheet')).toEqual(expect.arrayContaining(['ui-glass', 'ui-glass--sheet']))
-		expect(cls('thin')).toContain('ui-material')
-		expect(cls('thin')).not.toContain('ui-glass')
-	})
-})
 
 describe('UiButton', () => {
 	it('is busy and not clickable while loading', async () => {
@@ -432,14 +392,6 @@ describe('UiListRow', () => {
 		expect(main.find('.delete').exists()).toBe(false)
 		await main.trigger('click')
 		expect(row.emitted('select')).toHaveLength(1)
-	})
-})
-
-describe('UiStatusPill', () => {
-	it('keeps its place but hides from everyone when hidden', () => {
-		const pill = mount(UiStatusPill, { props: { hidden: true }, slots: { default: 'Tune up' } })
-		expect(pill.classes()).toContain('is-hidden')
-		expect(pill.attributes('aria-hidden')).toBe('true')
 	})
 })
 

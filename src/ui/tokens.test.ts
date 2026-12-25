@@ -90,3 +90,16 @@ it('the sizes, the corners and the times are the ones of the design', () => {
 	})
 	expect(Object.keys(lengths)).toHaveLength(5)
 })
+
+it('every custom property that is used exists', () => {
+	const sources = import.meta.glob<string>(['../**/*.vue', '../**/*.ts', './styles/*.css'], {
+		query: '?raw',
+		import: 'default',
+		eager: true,
+	})
+	const all = Object.values(sources).join('\n')
+	const set = new Set([...all.matchAll(/(--[\w-]+)['"]?\s*:/g)].map(([, name]) => name))
+	const used = new Set([...all.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name))
+	expect(used.size).toBeGreaterThan(40)
+	expect([...used].filter((name) => !set.has(name))).toEqual([])
+})

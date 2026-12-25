@@ -58,6 +58,10 @@ const emit = defineEmits<{ select: [] }>()
 	text-align: start;
 	cursor: pointer;
 }
+/* One line only: not as high */
+.ui-list-row__main:not(:has(.ui-list-row__second)) {
+	min-height: 56px;
+}
 .ui-list-row__action {
 	display: flex;
 	padding-inline-end: var(--space-3);

@@ -1,15 +1,15 @@
 import { ref, watch } from 'vue'
+import { LANGUAGES, type AppLanguage } from '../data/languages'
 import { CONCERT_PITCH, type NoteNames } from '../data/tunings'
 import type { PanelView } from '../panel/scenes'
 import { browserStorage, renameKey } from '../services/storage'
 
-export type { NoteNames, PanelView }
+export type { AppLanguage, NoteNames, PanelView }
 
 const STORAGE_KEY = 'string-tuner-settings'
 /** The key the settings had before it was renamed: anything saved there moves to STORAGE_KEY */
 const OLD_STORAGE_KEY = 'accordatore_settings'
 
-export type AppLanguage = 'en' | 'it' | 'zh'
 export type AppTheme = 'dark' | 'light'
 
 /** The reference pitches (A4) the tuner can be calibrated to, in 1 Hz steps */
@@ -60,7 +60,7 @@ const wholeFrom =
 /** What each setting may be: anything else in the storage is replaced by its default */
 const isGood: { [K in keyof AppSettings]: (value: unknown) => value is AppSettings[K] } = {
 	theme: oneOf<AppTheme>('dark', 'light'),
-	language: oneOf<AppLanguage>('en', 'it', 'zh'),
+	language: oneOf(...LANGUAGES.map(({ code }) => code)),
 	referencePitch: wholeFrom(MIN_REFERENCE_PITCH, MAX_REFERENCE_PITCH),
 	toleranceCents: oneOf(...TOLERANCES),
 	capo: wholeFrom(0, MAX_CAPO),
