@@ -1,6 +1,5 @@
 {
 	"tuner": {
-		"strSuffix": "corde",
 		"allTuned": "Tutte le corde sono accordate!",
 		"string": "Corda {n}",
 		"pluck": "Pizzica una corda",
@@ -28,7 +27,8 @@
 	},
 	"tuning": {
 		"mine": "La mia accordatura",
-		"chromatic": "Cromatico"
+		"chromatic": "Cromatico",
+		"strings": "{n} corda | {n} corde"
 	},
 	"mic": {
 		"asking": {
@@ -68,10 +68,12 @@
 		"ukulele": "Ukulele",
 		"bass": "Basso",
 		"violin": "Violino",
-		"custom": "personalizzata",
 		"searchPlaceholder": "Cerca accordature…",
 		"noResults": "Nessuna accordatura trovata",
-		"delete": "Elimina {name}"
+		"new": "Nuova",
+		"own": "Le tue accordature",
+		"all": "Tutte le accordature",
+		"edit": "Modifica {name}"
 	},
 	"settings": {
 		"title": "Impostazioni",
@@ -83,6 +85,31 @@
 		"referencePitchValue": "A4 = {hz} Hz",
 		"referencePitchDown": "Abbassa di 1 Hz",
 		"referencePitchUp": "Alza di 1 Hz"
+	},
+	"editor": {
+		"new": "Nuova accordatura",
+		"edit": "Modifica accordatura",
+		"name": "Nome",
+		"show": "Cosa cambiare",
+		"notes": "Note",
+		"fine": "Fine, in cent",
+		"hear": "Senti la corda {n}",
+		"lower": "Abbassa la corda {n}",
+		"raise": "Alza la corda {n}",
+		"count": "Quante corde",
+		"fewer": "Una corda in meno",
+		"more": "Una corda in più",
+		"save": "Salva",
+		"share": "Condividi",
+		"delete": "Elimina",
+		"copied": "Link copiato",
+		"notShared": "Non è stato possibile condividere il link",
+		"saveTitle": "Salvare le modifiche?",
+		"saveBody": "Hai modificato “{name}”.",
+		"discard": "Scarta",
+		"deleteTitle": "Eliminare questa accordatura?",
+		"deleteBody": "“{name}” non si può recuperare.",
+		"keep": "Tieni"
 	},
 	"common": {
 		"close": "Chiudi",

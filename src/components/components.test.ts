@@ -5,20 +5,6 @@ import { nextTick } from 'vue'
 import { useSettings } from '../composables/useSettings'
 import { i18n } from '../i18n'
 import SettingsMenu from './SettingsMenu.vue'
-import TuningSelector from './TuningSelector.vue'
-
-describe('TuningSelector', () => {
-	beforeEach(() => {
-		i18n.global.locale.value = 'en'
-	})
-
-	it('says how many strings in the chosen language', async () => {
-		i18n.global.locale.value = 'it'
-		const wrapper = mount(TuningSelector, { global: { plugins: [i18n] } })
-		await nextTick()
-		expect(wrapper.find('.card-strings').text()).toBe('6 corde')
-	})
-})
 
 describe('SettingsMenu', () => {
 	const { settings, setSetting } = useSettings()

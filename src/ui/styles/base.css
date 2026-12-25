@@ -1,5 +1,14 @@
 /* Resets and page defaults. Everything visual comes from tokens.css. */
 
+/* ♯ and ♭, which Onest does not have (scripts/fonts/signs.py) */
+@font-face {
+	font-family: 'Onest Variable';
+	src: url('../../assets/fonts/signs.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+	unicode-range: U+266D, U+266F;
+}
+
 *,
 *::before,
 *::after {

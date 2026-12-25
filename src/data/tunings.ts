@@ -109,7 +109,7 @@ export const SOLFEGE: Record<string, string> = {
 	B: 'Si',
 }
 
-/** A note as the player calls it, its sign apart: the font does not have ♯ and ♭ */
+/** A note as the player calls it, its sign apart: on the panel it is smaller */
 export function noteName(
 	note: string,
 	{ flats = false, names }: { flats?: boolean; names: NoteNames },

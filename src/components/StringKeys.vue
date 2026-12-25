@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TunerHint } from '../composables/useTuner'
 import { noteName, type NoteNames, type TuningPreset } from '../data/tunings'
-import { LampFace, UiMark } from '../ui'
+import { LampFace } from '../ui'
 
 const props = defineProps<{
 	tuning: TuningPreset
@@ -50,8 +50,6 @@ const keys = computed(() => {
 		const said = name + (sign ?? '')
 		return {
 			index,
-			name,
-			sign,
 			said,
 			label: chromatic
 				? `${said}${octave}`
@@ -111,8 +109,7 @@ const pressable = computed(() => !(props.tuning.chromatic && props.listening))
 				}"
 			>
 				<span :key="key.said">
-					{{ key.name }}
-					<UiMark v-if="key.sign" :name="key.sign === '♯' ? 'sharp' : 'flat'" />
+					{{ key.said }}
 				</span>
 			</b>
 		</component>
@@ -224,15 +221,9 @@ button.string-key:active b {
 	transform: scale(0.92);
 }
 b span {
-	display: flex;
-	align-items: center;
+	display: block;
 	/* Another tuning: only the letters that change turn over */
 	animation: turn-over 240ms var(--ease-out) calc(var(--place) * 40ms) backwards;
-}
-b .ui-mark {
-	width: 16px;
-	height: 16px;
-	margin-inline: -1px -2px;
 }
 .is-plucked {
 	animation: pluck 480ms linear;

@@ -1,6 +1,5 @@
 {
 	"tuner": {
-		"strSuffix": "str",
 		"allTuned": "All strings in tune!",
 		"string": "String {n}",
 		"pluck": "Pluck a string",
@@ -28,7 +27,8 @@
 	},
 	"tuning": {
 		"mine": "My tuning",
-		"chromatic": "Chromatic"
+		"chromatic": "Chromatic",
+		"strings": "{n} string | {n} strings"
 	},
 	"mic": {
 		"asking": {
@@ -68,10 +68,12 @@
 		"ukulele": "Ukulele",
 		"bass": "Bass",
 		"violin": "Violin",
-		"custom": "custom",
 		"searchPlaceholder": "Search tunings…",
 		"noResults": "No tunings found",
-		"delete": "Delete {name}"
+		"new": "New",
+		"own": "Your tunings",
+		"all": "All tunings",
+		"edit": "Edit {name}"
 	},
 	"settings": {
 		"title": "Settings",
@@ -83,6 +85,31 @@
 		"referencePitchValue": "A4 = {hz} Hz",
 		"referencePitchDown": "Lower by 1 Hz",
 		"referencePitchUp": "Raise by 1 Hz"
+	},
+	"editor": {
+		"new": "New tuning",
+		"edit": "Edit tuning",
+		"name": "Name",
+		"show": "What to change",
+		"notes": "Notes",
+		"fine": "Fine, in cents",
+		"hear": "Hear string {n}",
+		"lower": "Lower string {n}",
+		"raise": "Raise string {n}",
+		"count": "How many strings",
+		"fewer": "One string fewer",
+		"more": "One string more",
+		"save": "Save",
+		"share": "Share",
+		"delete": "Delete",
+		"copied": "Link copied",
+		"notShared": "The link could not be shared",
+		"saveTitle": "Save your changes?",
+		"saveBody": "You changed “{name}”.",
+		"discard": "Discard",
+		"deleteTitle": "Delete this tuning?",
+		"deleteBody": "“{name}” cannot be brought back.",
+		"keep": "Keep"
 	},
 	"common": {
 		"close": "Close",

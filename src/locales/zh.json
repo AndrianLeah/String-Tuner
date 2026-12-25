@@ -1,6 +1,5 @@
 {
 	"tuner": {
-		"strSuffix": "弦",
 		"allTuned": "所有弦已调准！",
 		"string": "第 {n} 弦",
 		"pluck": "拨动一根琴弦",
@@ -28,7 +27,8 @@
 	},
 	"tuning": {
 		"mine": "我的调弦",
-		"chromatic": "半音阶"
+		"chromatic": "半音阶",
+		"strings": "{n} 弦"
 	},
 	"mic": {
 		"asking": {
@@ -68,10 +68,12 @@
 		"ukulele": "尤克里里",
 		"bass": "贝斯",
 		"violin": "小提琴",
-		"custom": "自定义",
 		"searchPlaceholder": "搜索调音…",
 		"noResults": "未找到调音方式",
-		"delete": "删除 {name}"
+		"new": "新建",
+		"own": "我的调弦",
+		"all": "全部调弦",
+		"edit": "编辑 {name}"
 	},
 	"settings": {
 		"title": "设置",
@@ -83,6 +85,31 @@
 		"referencePitchValue": "A4 = {hz} Hz",
 		"referencePitchDown": "降低 1 Hz",
 		"referencePitchUp": "升高 1 Hz"
+	},
+	"editor": {
+		"new": "新建调弦",
+		"edit": "编辑调弦",
+		"name": "名称",
+		"show": "调整内容",
+		"notes": "音名",
+		"fine": "微调（音分）",
+		"hear": "试听第 {n} 弦",
+		"lower": "降低第 {n} 弦",
+		"raise": "升高第 {n} 弦",
+		"count": "弦数",
+		"fewer": "减少一根弦",
+		"more": "增加一根弦",
+		"save": "保存",
+		"share": "分享",
+		"delete": "删除",
+		"copied": "链接已复制",
+		"notShared": "无法分享链接",
+		"saveTitle": "保存更改吗？",
+		"saveBody": "你更改了“{name}”。",
+		"discard": "放弃",
+		"deleteTitle": "删除此调弦吗？",
+		"deleteBody": "“{name}”删除后无法恢复。",
+		"keep": "保留"
 	},
 	"common": {
 		"close": "关闭",

@@ -59,15 +59,13 @@ watch(
 export function useConfig() {
 	const { settings } = useSettings()
 
-	const allTunings = computed<TuningPreset[]>(() => [
-		...PRESET_TUNINGS,
-		...config.value.customTunings,
-	])
+	const ownTunings = computed<readonly TuningPreset[]>(() => config.value.customTunings)
 
 	const selectedTuning = computed<TuningPreset>(
 		() =>
-			[CHROMATIC, ...allTunings.value].find((t) => t.id === config.value.selectedTuningId) ??
-			PRESET_TUNINGS[0],
+			[CHROMATIC, ...PRESET_TUNINGS, ...ownTunings.value].find(
+				(t) => t.id === config.value.selectedTuningId,
+			) ?? PRESET_TUNINGS[0],
 	)
 	// Its own computed, so a change of theme or language leaves the tuning (and the tuner) alone
 	const referencePitch = computed(() => settings.value.referencePitch)
@@ -116,7 +114,7 @@ export function useConfig() {
 
 	return {
 		config: readonly(config),
-		allTunings,
+		ownTunings,
 		activeTuning,
 		selectTuning,
 		saveTuning,

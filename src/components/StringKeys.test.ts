@@ -39,11 +39,9 @@ it('names each string by its number and its note', () => {
 	expect(labels[5]).toBe('String 1, E♭')
 })
 
-it('draws ♯ and ♭ itself, the font does not have them', () => {
-	const wrapper = keys({ tuning: preset('hstep6'), names: 'solfege' })
-	expect(shown(wrapper)[0]).toBe('Mi')
-	expect(wrapper.findAll('.string-key')[0].find('.ui-mark').exists()).toBe(true)
-	expect(keys().find('.string-key .ui-mark').exists()).toBe(false)
+it('writes ♯ and ♭ as they are written in music', () => {
+	expect(shown(keys({ tuning: preset('hstep6') }))[0]).toBe('E♭')
+	expect(shown(keys({ tuning: preset('hstep6'), names: 'solfege' }))[0]).toBe('Mi♭')
 })
 
 describe('while listening', () => {
@@ -93,7 +91,7 @@ describe('chromatic', () => {
 	const A4 = 46
 	it('has the notes around A4 before any note', () => {
 		const wrapper = keys({ tuning: CHROMATIC, listening: false })
-		expect(shown(wrapper)).toEqual(['G', 'G', 'A', 'A', 'B'])
+		expect(shown(wrapper)).toEqual(['G', 'G♯', 'A', 'A♯', 'B'])
 		expect(wrapper.findAll('button').map((key) => key.attributes('aria-label'))).toEqual([
 			'G4',
 			'G♯4',
@@ -105,14 +103,14 @@ describe('chromatic', () => {
 
 	it('keeps the nearest note in the middle, and its keys are not buttons while listening', () => {
 		const wrapper = keys({ tuning: CHROMATIC, current: A4 + 3, hint: 'too-low' })
-		expect(shown(wrapper)).toEqual(['A', 'B', 'C', 'C', 'D'])
+		expect(shown(wrapper)).toEqual(['A♯', 'B', 'C', 'C♯', 'D'])
 		expect(wrapper.findAll('.string-key')[2].classes()).toContain('is-on')
 		expect(wrapper.findAll('button')).toHaveLength(0)
 	})
 
 	it('has five keys at the ends too', () => {
 		const low = keys({ tuning: CHROMATIC, current: 0, hint: 'too-low' })
-		expect(shown(low)).toEqual(['B', 'C', 'C', 'D', 'D'])
+		expect(shown(low)).toEqual(['B', 'C', 'C♯', 'D', 'D♯'])
 		expect(low.findAll('.string-key')[0].classes()).toContain('is-on')
 		expect(shown(keys({ tuning: CHROMATIC, current: CHROMATIC.strings - 1 }))).toHaveLength(5)
 	})

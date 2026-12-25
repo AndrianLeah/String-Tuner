@@ -4,8 +4,8 @@
  * Mount it with v-if inside <Transition name="ui-sheet"> to animate it in and out.
  *
  * Slots: the default one is the body, which scrolls when it is too long; `actions` go before the
- * close key; `toolbar` stays above the body, and next to the title where there is no height to
- * spare; `footer` stays below it.
+ * close key; `toolbar` stays above the body, next to the title where there is room (what has the
+ * class ui-sheet-line keeps a line for itself); `footer` stays below it.
  * It closes with its key, a tap outside or Escape, and keeps keyboard focus inside while open.
  */
 import { useId, useTemplateRef } from 'vue'
@@ -109,16 +109,11 @@ footer {
 	padding-bottom: var(--space-2);
 }
 
-/* ── A phone on its side: over most of the screen, the toolbar next to the title ─────────────── */
-@media (min-width: 640px) and (max-height: 639px) {
-	.ui-sheet {
-		padding-top: var(--space-2);
-	}
-	.ui-sheet-panel {
-		max-width: 756px;
-	}
+/* ── Wide: the toolbar next to the title ─────────────────────────────────────────────────────── */
+@media (min-width: 640px) {
 	header {
 		grid-template: 'title toolbar keys' auto / auto 1fr auto;
+		gap: var(--space-3) var(--space-4);
 		padding-block: var(--space-4) var(--space-3);
 	}
 	.ui-sheet__toolbar {
@@ -127,6 +122,23 @@ footer {
 	.ui-sheet__toolbar > :deep(*) {
 		flex: 1;
 		min-width: 0;
+	}
+	.ui-sheet__toolbar:has(> :deep(.ui-sheet-line)) {
+		display: contents;
+	}
+	.ui-sheet__toolbar > :deep(.ui-sheet-line) {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+}
+
+/* ── A phone on its side: over most of the screen ────────────────────────────────────────────── */
+@media (min-width: 640px) and (max-height: 639px) {
+	.ui-sheet {
+		padding-top: var(--space-2);
+	}
+	.ui-sheet-panel {
+		max-width: 756px;
 	}
 }
 
