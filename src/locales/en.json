@@ -3,12 +3,46 @@
 		"strSuffix": "str",
 		"allTuned": "All strings in tune!",
 		"string": "String {n}",
+		"pluck": "Pluck a string",
+		"anyString": "Any string, in any order",
 		"hintTooHigh": "Tune down",
 		"hintTooLow": "Tune up",
 		"hintInRange": "Hold steady…",
 		"start": "Start",
 		"starting": "Starting…",
 		"stop": "Stop"
+	},
+	"mic": {
+		"asking": {
+			"title": "Allow the microphone",
+			"body": "Your device is asking for permission. The sound never leaves it."
+		},
+		"blocked": {
+			"title": "The microphone is blocked",
+			"body": "Tap the icon next to the web address, allow the microphone for this site, then try again.",
+			"bodyAndroid": "Open the phone’s settings, allow the microphone for String Tuner, then come back here."
+		},
+		"missing": {
+			"title": "No microphone found",
+			"body": "Connect a microphone or a headset with one, then try again."
+		},
+		"busy": {
+			"title": "The microphone is busy",
+			"body": "Another app is using it. Close that app, then try again."
+		},
+		"failed": {
+			"title": "The microphone did not start",
+			"body": "Close String Tuner, open it again, then try once more."
+		},
+		"lost": {
+			"title": "The microphone stopped",
+			"body": "Start again when you are ready."
+		},
+		"silent": {
+			"title": "No sound from the microphone",
+			"body": "Check that it is not switched off or in use by another app, then try again."
+		},
+		"retry": "Try again"
 	},
 	"selector": {
 		"title": "Tunings",

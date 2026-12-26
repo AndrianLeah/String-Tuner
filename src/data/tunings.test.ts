@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	calibrateTuning,
+	CHROMATIC,
 	CONCERT_PITCH,
 	formatNote,
 	noteToFrequency,
@@ -124,5 +125,16 @@ describe('PRESET_TUNINGS', () => {
 				expect(s.frequency * 3).toBeLessThanOrEqual(2100)
 			}
 		})
+	})
+})
+
+describe('the chromatic tuning', () => {
+	it('is every note from B0 to E6, and not one of the instruments’ tunings', () => {
+		const notes = CHROMATIC.tuning.map((s) => `${s.note}${s.octave}`)
+		expect(notes).toHaveLength(66)
+		expect([notes[0], notes[1], notes[2], notes.at(-1)]).toEqual(['B0', 'C1', 'C#1', 'E6'])
+		expect(CHROMATIC.tuning[notes.indexOf('A4')].frequency).toBe(440)
+		expect(CHROMATIC.chromatic).toBe(true)
+		expect(PRESET_TUNINGS).not.toContain(CHROMATIC)
 	})
 })

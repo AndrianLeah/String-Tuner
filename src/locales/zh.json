@@ -3,12 +3,46 @@
 		"strSuffix": "弦",
 		"allTuned": "所有弦已调准！",
 		"string": "第 {n} 弦",
+		"pluck": "拨动一根琴弦",
+		"anyString": "任意一根，顺序不限",
 		"hintTooHigh": "调低",
 		"hintTooLow": "调高",
 		"hintInRange": "保持…",
 		"start": "开始",
 		"starting": "正在启动…",
 		"stop": "停止"
+	},
+	"mic": {
+		"asking": {
+			"title": "请允许使用麦克风",
+			"body": "设备正在请求权限。声音绝不会离开本设备。"
+		},
+		"blocked": {
+			"title": "麦克风已被禁用",
+			"body": "点按网址旁的图标，允许此网站使用麦克风，然后重试。",
+			"bodyAndroid": "打开手机设置，允许 String Tuner 使用麦克风，然后返回这里。"
+		},
+		"missing": {
+			"title": "未找到麦克风",
+			"body": "请连接麦克风或带麦克风的耳机，然后重试。"
+		},
+		"busy": {
+			"title": "麦克风正被占用",
+			"body": "另一个应用正在使用它。请关闭该应用，然后重试。"
+		},
+		"failed": {
+			"title": "麦克风未能启动",
+			"body": "请关闭 String Tuner，重新打开后再试一次。"
+		},
+		"lost": {
+			"title": "麦克风已停止",
+			"body": "准备好后请重新开始。"
+		},
+		"silent": {
+			"title": "麦克风没有声音",
+			"body": "请检查麦克风是否已关闭或正被其他应用使用，然后重试。"
+		},
+		"retry": "重试"
 	},
 	"selector": {
 		"title": "调音方式",

@@ -4,10 +4,10 @@
  * microphone or an instrument.
  *
  * The instrument is a sum of decaying partials per pluck (optionally inharmonic, as stiff
- * strings are, and optionally gliding, as while a peg is turned), plus the room's noise. The
- * fake low-pass filter shapes each partial with the magnitude of a 2nd-order Butterworth at the
- * cutoff the capture sets, as the real BiquadFilterNode would.
- * Time is the fake performance.now() of Vitest's timers.
+ * strings are, and optionally on the move: settling after the pluck, or while a peg is turned),
+ * plus the room's noise. A string plucked again stops its own earlier sound, as a real one does.
+ * Time is the fake performance.now() of Vitest's timers. Each sample is made once, when it is
+ * first heard, so listening again to the same moment gives the same sound.
  */
 import { vi } from 'vitest'
 
@@ -24,6 +24,10 @@ export interface PluckOptions {
 	inharmonicity?: number
 	/** The pitch moves this many cents per second (a peg being turned). Default 0 */
 	centsPerSecond?: number
+	/** Seconds to reach full loudness (a bow). Default 0: a pluck is loud at once */
+	attack?: number
+	/** The note starts this many cents away and settles, by 1/e every `seconds`. Default: none */
+	glide?: { cents: number; seconds: number }
 }
 
 export interface InstrumentOptions {
@@ -43,8 +47,14 @@ interface Sound {
 	end: number
 	inharmonicity: number
 	centsPerSecond: number
+	attack: number
+	glide: { ratio: number; seconds: number } | null
 }
 
+/** Two notes closer than this (cents) are on the same string */
+const SAME_STRING_CENTS = 90
+/** Samples kept: as many as an AnalyserNode can */
+const HISTORY = 32768
 /** Seconds a stopped note takes to fall to 1/e */
 const RELEASE = 0.03
 
@@ -65,9 +75,11 @@ export const PLUCKED = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6]
 export class VirtualInstrument {
 	readonly sampleRate: number
 	readonly noise: number
-	/** Set by the fake BiquadFilterNode: the capture moves it with the string being tuned */
-	lowPassHz = 300
 	private sounds: Sound[] = []
+	/** The last samples made, the newest at the end */
+	private history = new Float32Array(HISTORY)
+	/** How many samples have been made since time 0 */
+	private made = 0
 	private random = prng(42)
 
 	constructor(options: InstrumentOptions = {}) {
@@ -77,12 +89,21 @@ export class VirtualInstrument {
 
 	/** The frequency of `s` at time `t` (seconds) */
 	private frequencyAt(s: Sound, t: number) {
+		if (s.glide) {
+			const elapsed = Math.max(0, t - s.start)
+			return s.freq * (1 + s.glide.ratio * Math.exp(-elapsed / s.glide.seconds))
+		}
 		return s.freq * 2 ** ((s.centsPerSecond * Math.max(0, t - s.start)) / 1200)
 	}
 
 	/** Phase (radians, without the partial's own offset) of a partial at `ratio`× the note */
 	private phaseAt(s: Sound, ratio: number, t: number) {
 		const elapsed = Math.max(0, t - s.start)
+		if (s.glide) {
+			const { ratio: away, seconds } = s.glide
+			const extra = away * seconds * (1 - Math.exp(-elapsed / seconds))
+			return 2 * Math.PI * s.freq * ratio * (elapsed + extra)
+		}
 		if (s.centsPerSecond === 0) return 2 * Math.PI * s.freq * ratio * elapsed
 		const k = (s.centsPerSecond * Math.LN2) / 1200
 		return (2 * Math.PI * s.freq * ratio * (Math.exp(k * elapsed) - 1)) / k
@@ -91,6 +112,11 @@ export class VirtualInstrument {
 	pluck(freq: number, options: PluckOptions = {}) {
 		const harmonics = options.harmonics ?? PLUCKED
 		const start = performance.now() / 1000
+		for (const s of this.sounds) {
+			if (Math.abs(1200 * Math.log2(s.freq / freq)) < SAME_STRING_CENTS) {
+				s.end = Math.min(s.end, start)
+			}
+		}
 		this.sounds.push({
 			start,
 			freq,
@@ -101,6 +127,10 @@ export class VirtualInstrument {
 			end: start + (options.duration ?? Infinity),
 			inharmonicity: options.inharmonicity ?? 0,
 			centsPerSecond: options.centsPerSecond ?? 0,
+			attack: options.attack ?? 0,
+			glide: options.glide
+				? { ratio: 2 ** (options.glide.cents / 1200) - 1, seconds: options.glide.seconds }
+				: null,
 		})
 	}
 
@@ -110,20 +140,37 @@ export class VirtualInstrument {
 		for (const s of this.sounds) s.end = Math.min(s.end, now)
 	}
 
-	/** Envelope of `s` at time `t` (seconds): decay while it rings, a quick release once stopped. */
+	/** Envelope of `s` at time `t` (s): attack, decay while it rings, a quick release once stopped. */
 	private envelope(s: Sound, t: number) {
 		if (t < s.start) return 0
-		const ringing = s.amplitude * Math.exp(-(Math.min(t, s.end) - s.start) / s.decay)
+		const played = Math.min(t, s.end) - s.start
+		const swell = s.attack > 0 ? Math.min(1, played / s.attack) : 1
+		const ringing = swell * s.amplitude * Math.exp(-played / s.decay)
 		return t <= s.end ? ringing : ringing * Math.exp(-(t - s.end) / RELEASE)
 	}
 
 	/** Fill `buffer` with the samples that end now, as AnalyserNode.getFloatTimeDomainData does. */
 	fill(buffer: Float32Array) {
+		const now = Math.round((performance.now() / 1000) * this.sampleRate)
+		const missing = Math.min(HISTORY, now - this.made)
+		if (missing > 0) {
+			this.history.copyWithin(0, missing)
+			this.make(this.history.subarray(HISTORY - missing), now)
+			this.made = now
+		}
+		buffer.set(this.history.subarray(HISTORY - buffer.length))
+	}
+
+	/** Make the samples of `buffer`, the last of them number `newest` since time 0 */
+	private make(buffer: Float32Array, newest: number) {
 		const sr = this.sampleRate
-		const now = performance.now() / 1000
+		const now = newest / sr
 		const n = buffer.length
 		const first = now - (n - 1) / sr
-		this.sounds = this.sounds.filter((s) => this.envelope(s, now) > 1e-4 || now < s.start)
+		this.sounds = this.sounds.filter((s) => {
+			const over = this.envelope(s, now) <= 1e-4 && now > s.start + s.attack
+			return !over || this.envelope(s, first) > 1e-4
+		})
 
 		for (let i = 0; i < n; i++) buffer[i] = (this.random() - 0.5) * this.noise
 
@@ -133,13 +180,12 @@ export class VirtualInstrument {
 			if (from >= n) continue
 			for (let k = 0; k < s.gains.length; k++) {
 				const ratio = (k + 1) * Math.sqrt(1 + s.inharmonicity * (k + 1) ** 2)
-				// Envelope, filter gain and frequency change slowly: compute them every 64 samples
+				// Envelope and frequency change slowly: compute them every 64 samples
 				// and rotate a phasor in between instead of calling Math.sin for every sample
 				for (let b = from; b < n; b += BLOCK) {
 					const t = first + b / sr
 					const f = this.frequencyAt(s, t) * ratio
-					// Magnitude of a 2nd-order Butterworth low-pass at the filter's cutoff
-					const gain = (s.gains[k] * this.envelope(s, t)) / Math.sqrt(1 + (f / this.lowPassHz) ** 4)
+					const gain = s.gains[k] * this.envelope(s, t)
 					if (gain < 1e-6) continue
 					const w = (2 * Math.PI * f) / sr
 					const cw = Math.cos(w)
@@ -165,32 +211,38 @@ export class VirtualInstrument {
  * Call after vi.useFakeTimers(); undo with vi.unstubAllGlobals().
  */
 export function installFakeAudio(instrument: VirtualInstrument) {
+	/** The microphone's track: `endTrack` is what a headset pulled out does to it, `muted` a call */
+	const track = Object.assign(new EventTarget(), { stop() {}, muted: false })
 	class FakeNode {
 		connect() {}
-	}
-	class FakeBiquadFilter extends FakeNode {
-		type = 'lowpass'
-		Q = { value: 1 }
-		frequency = {
-			get value() {
-				return instrument.lowPassHz
-			},
-			set value(hz: number) {
-				instrument.lowPassHz = hz
-			},
-		}
 	}
 	class FakeAnalyser extends FakeNode {
 		fftSize = 2048
 		getFloatTimeDomainData(buffer: Float32Array) {
-			instrument.fill(buffer)
+			if (context.state === 'running') {
+				instrument.fill(buffer)
+				clock.frozen = buffer.slice()
+			} else {
+				buffer.set(clock.frozen)
+			}
 		}
 	}
+	/**
+	 * What the tests see of the sound's own clock, which a locked phone or a call stops: while it
+	 * is not running, the analyser gives the same samples over and over
+	 */
+	const context = { state: 'running', resume: vi.fn(async () => {}) }
+	const clock = { now: 0, frozen: new Float32Array(0) }
 	class FakeAudioContext {
-		sampleRate = instrument.sampleRate
-		createBiquadFilter() {
-			return new FakeBiquadFilter()
+		get state() {
+			return context.state
 		}
+		get currentTime() {
+			if (context.state === 'running') clock.now = performance.now() / 1000
+			return clock.now
+		}
+		resume = context.resume
+		sampleRate = instrument.sampleRate
 		createAnalyser() {
 			return new FakeAnalyser()
 		}
@@ -203,10 +255,12 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 	}
 	vi.stubGlobal('AudioContext', FakeAudioContext)
 	vi.stubGlobal('navigator', {
-		mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+		language: 'en',
+		mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
 	})
 	vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
 		setTimeout(() => cb(performance.now()), 16),
 	)
 	vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
+	return { endTrack: () => track.dispatchEvent(new Event('ended')), track, context }
 }

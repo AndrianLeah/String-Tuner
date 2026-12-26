@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Capacitor } from '@capacitor/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useConfig } from '../composables/useConfig'
@@ -18,33 +19,56 @@ const { activeTuning } = useConfig()
 const {
 	isListening,
 	frequency,
-	lockedStringIndex,
+	stringIndex,
+	lockedIndex,
 	needleCents,
 	hint,
 	signalClarity,
 	stabilityProgress,
 	tunedStrings,
 	allTuned,
-	error,
+	problem,
 	start,
 	stop,
-	selectString,
+	toggleLock,
 } = useTuner(activeTuning)
 
 const selectorOpen = ref(false)
 const settingsOpen = ref(false)
 
-// Start waits for the microphone permission: show it as busy meanwhile
+/** Once allowed, the microphone opens faster than this: a longer wait is the device asking */
+const ASKING_MS = 300
+
+// Start waits for the microphone permission: show it as busy meanwhile, and say what to do
 const starting = ref(false)
+const asking = ref(false)
 async function toggle() {
 	if (isListening.value) return stop()
 	starting.value = true
+	const askingTimer = setTimeout(() => (asking.value = true), ASKING_MS)
 	try {
 		await start()
 	} finally {
-		starting.value = false
+		clearTimeout(askingTimer)
+		starting.value = asking.value = false
 	}
 }
+
+/** What to say about the microphone, in place of the reading */
+const micMessage = computed(() => {
+	if (asking.value) return { title: t('mic.asking.title'), body: t('mic.asking.body') }
+	if (!problem.value) return null
+	const inApp = problem.value === 'blocked' && Capacitor.getPlatform() === 'android'
+	return {
+		title: t(`mic.${problem.value}.title`),
+		body: t(inApp ? 'mic.blocked.bodyAndroid' : `mic.${problem.value}.body`),
+	}
+})
+const startLabel = computed(() => {
+	if (starting.value) return t('tuner.starting')
+	if (isListening.value) return t('tuner.stop')
+	return problem.value ? t('mic.retry') : t('tuner.start')
+})
 
 // Clamp needleCents (float, holds on signal loss) to ±50 → 0–100% for needle.
 // Falls back to 50% (centre) only before the first valid reading.
@@ -53,13 +77,16 @@ const needlePercent = computed(() => {
 	return Math.min(100, Math.max(0, ((needleCents.value + 50) / 100) * 100))
 })
 
-const lockedStr = computed(() => activeTuning.value.tuning[lockedStringIndex.value])
+// The string being read; none before the first pluck
+const currentString = computed(() =>
+	stringIndex.value === null ? undefined : activeTuning.value.tuning[stringIndex.value],
+)
 
 const noteDisplay = computed(() =>
-	lockedStr.value ? formatNote(lockedStr.value.note, activeTuning.value.preferFlats) : '—',
+	currentString.value ? formatNote(currentString.value.note, activeTuning.value.preferFlats) : '—',
 )
-const octaveDisplay = computed(() => String(lockedStr.value?.octave ?? ''))
-const guitarStringNum = computed(() => activeTuning.value.tuning.length - lockedStringIndex.value)
+const octaveDisplay = computed(() => String(currentString.value?.octave ?? ''))
+const guitarStringNum = computed(() => activeTuning.value.tuning.length - (stringIndex.value ?? 0))
 
 const statusClass = computed(() => {
 	if (!isListening.value || hint.value === null) return 'idle'
@@ -92,8 +119,9 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 				:tuning="activeTuning"
 				:is-listening="isListening"
 				:tuned-strings="tunedStrings"
-				:locked-string-index="lockedStringIndex"
-				@select="selectString"
+				:string-index="stringIndex"
+				:locked-index="lockedIndex"
+				@lock="toggleLock"
 			/>
 
 			<!-- Note, stability ring, string and frequency, direction -->
@@ -109,8 +137,15 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 				<!-- The reading gives way to the final message -->
 				<Transition name="ui-swap" mode="out-in">
 					<p v-if="allTuned" class="all-tuned" role="status">{{ t('tuner.allTuned') }}</p>
+					<div v-else-if="micMessage" class="mic" :role="problem ? 'alert' : 'status'">
+						<p class="mic-title">{{ micMessage.title }}</p>
+						<p class="mic-body">{{ micMessage.body }}</p>
+					</div>
 					<div v-else class="readout">
-						<p class="info-row">
+						<p v-if="!currentString" class="info-row">
+							<span class="string-label">{{ isListening ? t('tuner.anyString') : '\u00a0' }}</span>
+						</p>
+						<p v-else class="info-row">
 							<span class="string-label">{{ t('tuner.string', { n: guitarStringNum }) }}</span>
 							<span class="info-sep" aria-hidden="true" />
 							<span class="frequency">{{
@@ -121,9 +156,9 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 							class="hint"
 							:tone="hintPill?.tone"
 							:icon="hintPill?.icon"
-							:hidden="!hintPill"
+							:hidden="!hintPill && !(isListening && !currentString)"
 						>
-							{{ hintPill ? t(hintPill.text) : '' }}
+							{{ hintPill ? t(hintPill.text) : currentString ? '' : t('tuner.pluck') }}
 						</UiStatusPill>
 					</div>
 				</Transition>
@@ -138,15 +173,13 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 						:clarity="signalClarity"
 					/>
 
-					<p v-if="error" class="error" role="alert">{{ error }}</p>
-
 					<UiButton
 						:variant="isListening ? 'glass' : 'primary'"
 						:loading="starting"
 						block
 						@click="toggle"
 					>
-						{{ starting ? t('tuner.starting') : isListening ? t('tuner.stop') : t('tuner.start') }}
+						{{ startLabel }}
 					</UiButton>
 				</section>
 			</Transition>
@@ -282,11 +315,14 @@ const hintPill = computed(() => (hint.value ? HINTS[hint.value] : undefined))
 	text-align: center;
 }
 
-.error {
-	color: var(--error);
-	font-size: var(--font-size-footnote);
-	font-weight: var(--font-weight-semibold);
+.mic {
+	max-width: 36ch;
 	text-align: center;
+	text-wrap: pretty;
+}
+
+.mic-title {
+	font-weight: var(--font-weight-semibold);
 }
 
 /* The screen comes in piece by piece, top to bottom */

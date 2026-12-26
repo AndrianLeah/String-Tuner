@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useSettings } from '../composables/useSettings'
 import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import { i18n } from '../i18n'
+import { installFakeAudio, VirtualInstrument } from '../test/virtualInstrument'
 import { ACCEPT_CENTS } from '../tuner/engine'
 import CentsMeter from './CentsMeter.vue'
+import GuitarTuner from './GuitarTuner.vue'
 import SettingsMenu from './SettingsMenu.vue'
 import StringChips from './StringChips.vue'
 import TuningSelector from './TuningSelector.vue'
@@ -20,7 +22,8 @@ describe('StringChips', () => {
 				tuning,
 				isListening: true,
 				tunedStrings: new Set<number>(),
-				lockedStringIndex: 0,
+				stringIndex: 0,
+				lockedIndex: null,
 				...props,
 			},
 		}).findAll('.string-chip')
@@ -43,44 +46,99 @@ describe('StringChips', () => {
 	it('shows every chip green with a check once all strings are in tune, the last one too', () => {
 		const all = chips(preset('std6'), {
 			tunedStrings: new Set([0, 1, 2, 3, 4, 5]),
-			lockedStringIndex: 5,
+			stringIndex: 5,
 		})
 		expect(all.every((c) => c.classes().includes('tuned'))).toBe(true)
-		expect(all.some((c) => c.classes().includes('locked'))).toBe(false)
+		expect(all.some((c) => c.classes().includes('current'))).toBe(false)
 		expect(all.every((c) => c.find('.chip-check').exists())).toBe(true)
 	})
 
-	it('puts one sliding cursor on the string being tuned, none when not listening', () => {
+	it('puts one sliding cursor on the string being read, none before the first pluck', () => {
 		const mountChips = (props = {}) =>
 			mount(StringChips, {
 				props: {
 					tuning: preset('std6'),
 					isListening: true,
 					tunedStrings: new Set<number>(),
-					lockedStringIndex: 1,
+					stringIndex: 1,
+					lockedIndex: null,
 					...props,
 				},
 			})
 		const cursor = mountChips().findAll('.chip-cursor')
 		expect(cursor).toHaveLength(1)
 		expect(cursor[0].attributes('style')).toContain('--index: 4') // A2 is the 5th chip
+		expect(mountChips({ stringIndex: null }).find('.chip-cursor').exists()).toBe(false)
 		expect(mountChips({ isListening: false }).find('.chip-cursor').exists()).toBe(false)
 	})
 
-	it('marks the locked and the tuned strings, and selects by position in the tuning', async () => {
+	it('shows a lock in place of the check on the locked string, tuned or not', () => {
+		const all = chips(preset('std6'), {
+			tunedStrings: new Set([0, 2]),
+			stringIndex: 2,
+			lockedIndex: 2,
+		})
+		const [d3, e2] = [all[3], all[5]]
+		expect(d3.find('.chip-lock').exists()).toBe(true)
+		expect(d3.findAll('.ui-icon')).toHaveLength(1)
+		expect(d3.attributes('aria-pressed')).toBe('true')
+		expect(e2.find('.chip-lock').exists()).toBe(false)
+		expect(e2.find('.chip-check').exists()).toBe(true)
+		expect(e2.attributes('aria-pressed')).toBe('false')
+	})
+
+	it('marks the strings read and tuned, and asks to lock by position in the tuning', async () => {
 		const wrapper = mount(StringChips, {
 			props: {
 				tuning: preset('std6'),
 				isListening: true,
 				tunedStrings: new Set([0]),
-				lockedStringIndex: 1,
+				stringIndex: 1,
+				lockedIndex: null,
 			},
 		})
 		const all = wrapper.findAll('.string-chip')
 		expect(all[5].classes()).toContain('tuned') // low E, index 0
-		expect(all[4].classes()).toContain('locked') // A, index 1
+		expect(all[4].classes()).toContain('current') // A, index 1
 		await all[0].trigger('click') // high E
-		expect(wrapper.emitted('select')).toEqual([[5]])
+		expect(wrapper.emitted('lock')).toEqual([[5]])
+	})
+})
+
+describe('GuitarTuner', () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] })
+		vi.spyOn(console, 'log').mockImplementation(() => {})
+		i18n.global.locale.value = 'en'
+	})
+	afterEach(() => {
+		vi.useRealTimers()
+		vi.unstubAllGlobals()
+		vi.restoreAllMocks()
+	})
+
+	it('asks for any string, reads the one plucked, and locks one with a tap', async () => {
+		const guitar = preset('std6')
+		const instrument = new VirtualInstrument()
+		installFakeAudio(instrument)
+		const wrapper = mount(GuitarTuner, {
+			global: { plugins: [i18n] },
+			attachTo: document.body,
+		})
+		await wrapper.find('.controls .ui-button').trigger('click')
+		await vi.advanceTimersByTimeAsync(100)
+		expect(wrapper.find('.readout').text()).toContain('Pluck a string')
+		expect(wrapper.find('.readout').text()).toContain('Any string, in any order')
+
+		instrument.pluck(guitar.tuning[4].frequency * 2 ** (-20 / 1200))
+		await vi.advanceTimersByTimeAsync(700)
+		expect(wrapper.find('.readout').text()).toContain('String 2')
+		expect(wrapper.find('.readout').text()).toContain('Tune up')
+
+		await wrapper.findAll('.string-chip')[3].trigger('click')
+		expect(wrapper.findAll('.string-chip')[3].attributes('aria-pressed')).toBe('true')
+		expect(wrapper.find('.readout').text()).toContain('String 4')
+		wrapper.unmount()
 	})
 })
 
