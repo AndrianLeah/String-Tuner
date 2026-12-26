@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+	applyCapo,
 	calibrateTuning,
 	CHROMATIC,
 	CONCERT_PITCH,
 	formatNote,
+	noteName,
 	noteToFrequency,
 	PRESET_TUNINGS,
 	type TuningPreset,
@@ -136,5 +138,46 @@ describe('the chromatic tuning', () => {
 		expect(CHROMATIC.tuning[notes.indexOf('A4')].frequency).toBe(440)
 		expect(CHROMATIC.chromatic).toBe(true)
 		expect(PRESET_TUNINGS).not.toContain(CHROMATIC)
+	})
+})
+
+describe('applyCapo', () => {
+	const standard = PRESET_TUNINGS[0]
+	const names = (tuning: TuningPreset) => tuning.tuning.map((s) => s.note + s.octave).join(' ')
+
+	it('moves every string up by the frets', () => {
+		const capo2 = applyCapo(standard, 2)
+		expect(names(capo2)).toBe('F#2 B2 E3 A3 C#4 F#4')
+		capo2.tuning.forEach((string, i) => {
+			expect(string.frequency).toBeCloseTo(standard.tuning[i].frequency * 2 ** (2 / 12), 10)
+		})
+		expect(names(applyCapo(standard, 12))).toBe('E3 A3 D4 G4 B4 E5')
+	})
+
+	it('keeps the cents of an own tuning', () => {
+		const mine = { ...standard, tuning: [{ note: 'E', octave: 2, frequency: 82.6, cents: 4 }] }
+		expect(applyCapo(mine, 1).tuning[0]).toMatchObject({ note: 'F', octave: 2, cents: 4 })
+	})
+
+	it('without a capo it is the tuning itself, and so is the chromatic one with it', () => {
+		expect(applyCapo(standard, 0)).toBe(standard)
+		expect(applyCapo(CHROMATIC, 5)).toBe(CHROMATIC)
+	})
+})
+
+describe('noteName', () => {
+	it.each([
+		['G#', false, 'letters', 'G', '♯'],
+		['G#', true, 'letters', 'A', '♭'],
+		['G#', false, 'solfege', 'Sol', '♯'],
+		['G#', true, 'solfege', 'La', '♭'],
+		['B', true, 'letters', 'B', null],
+	] as const)('%s, flats %s, %s: %s %s', (note, flats, names, name, sign) => {
+		expect(noteName(note, { flats, names })).toEqual({ name, sign })
+	})
+
+	it('C to B are Do to Si', () => {
+		const said = [...'CDEFGAB'].map((note) => noteName(note, { names: 'solfege' }).name)
+		expect(said.join(' ')).toBe('Do Re Mi Fa Sol La Si')
 	})
 })

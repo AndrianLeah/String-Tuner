@@ -210,6 +210,29 @@ export class VirtualInstrument {
  * Replace the browser APIs useAudioCapture uses with ones that listen to `instrument`.
  * Call after vi.useFakeTimers(); undo with vi.unstubAllGlobals().
  */
+/** An oscillator that only remembers when it was told to start and to stop */
+class FakeTone {
+	frequency = { value: 0 }
+	#from = Number.POSITIVE_INFINITY
+	#to = Number.POSITIVE_INFINITY
+	setPeriodicWave() {}
+	connect() {}
+	disconnect() {}
+	start(at: number) {
+		this.#from = at
+	}
+	stop(at: number) {
+		this.#to = at
+	}
+	/** Not told to stop yet */
+	get playing() {
+		return this.#to === Number.POSITIVE_INFINITY
+	}
+	audible(at: number) {
+		return at >= this.#from && at < this.#to
+	}
+}
+
 export function installFakeAudio(instrument: VirtualInstrument) {
 	/** The microphone's track: `endTrack` is what a headset pulled out does to it, `muted` a call */
 	const track = Object.assign(new EventTarget(), { stop() {}, muted: false })
@@ -233,6 +256,8 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 	 */
 	const context = { state: 'running', resume: vi.fn(async () => {}) }
 	const clock = { now: 0, frozen: new Float32Array(0) }
+	/** Tones the app has played, in order */
+	const tones: FakeTone[] = []
 	class FakeAudioContext {
 		get state() {
 			return context.state
@@ -249,6 +274,22 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 		createMediaStreamSource() {
 			return new FakeNode()
 		}
+		destination = new FakeNode()
+		createPeriodicWave() {}
+		createGain() {
+			return Object.assign(new FakeNode(), {
+				gain: {
+					setValueAtTime() {},
+					linearRampToValueAtTime() {},
+					cancelScheduledValues() {},
+				},
+			})
+		}
+		createOscillator() {
+			const tone = new FakeTone()
+			tones.push(tone)
+			return tone
+		}
 		close() {
 			return Promise.resolve()
 		}
@@ -262,5 +303,5 @@ export function installFakeAudio(instrument: VirtualInstrument) {
 		setTimeout(() => cb(performance.now()), 16),
 	)
 	vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id))
-	return { endTrack: () => track.dispatchEvent(new Event('ended')), track, context }
+	return { endTrack: () => track.dispatchEvent(new Event('ended')), track, context, tones }
 }

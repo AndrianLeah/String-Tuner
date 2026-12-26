@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Alle snaren gestemd!",
+		"string": "Snaar {n}",
+		"pluck": "Sla een snaar aan",
+		"anyString": "Welke je wilt, in elke volgorde",
+		"hintTooHigh": "Lager stemmen",
+		"hintTooLow": "Hoger stemmen",
+		"hintInRange": "Zo houden…",
+		"start": "Start",
+		"starting": "Starten…",
+		"stop": "Stop",
+		"ready": "Klaar om te stemmen",
+		"hearString": "Tik op een snaar om die te horen",
+		"hearNote": "Tik op een noot om die te horen",
+		"playing": "{note} klinkt",
+		"playNote": "Speel een noot",
+		"anyNote": "Elke noot",
+		"pluckString": "Sla snaar {n} aan",
+		"locked": "Vastgezet. Tik op {note} om los te laten",
+		"stringLocked": "Snaar {n}, vastgezet",
+		"nearest": "Dichtstbijzijnde noot",
+		"inTune": "Gestemd",
+		"inTuneNote": "Zuiver",
+		"withCapo": "{name}, capo {n}",
+		"stringKey": "Snaar {n}, {note}"
+	},
+	"tuning": {
+		"mine": "Mijn stemming",
+		"chromatic": "Chromatisch",
+		"strings": "{n} snaar | {n} snaren"
+	},
+	"mic": {
+		"asking": {
+			"title": "Sta de microfoon toe",
+			"body": "Je apparaat vraagt om toestemming. Het geluid verlaat het nooit."
+		},
+		"blocked": {
+			"title": "De microfoon is geblokkeerd",
+			"body": "Tik op het pictogram naast het webadres, sta de microfoon toe voor deze site en probeer het opnieuw.",
+			"bodyAndroid": "Open de instellingen van de telefoon, sta de microfoon toe voor String Tuner en kom hier terug."
+		},
+		"missing": {
+			"title": "Geen microfoon gevonden",
+			"body": "Sluit een microfoon of een headset aan en probeer het opnieuw."
+		},
+		"busy": {
+			"title": "De microfoon is bezet",
+			"body": "Een andere app gebruikt hem. Sluit die app en probeer het opnieuw."
+		},
+		"failed": {
+			"title": "De microfoon is niet gestart",
+			"body": "Sluit String Tuner, open de app weer en probeer het nog eens."
+		},
+		"lost": {
+			"title": "De microfoon is gestopt",
+			"body": "Start weer wanneer je wilt."
+		},
+		"silent": {
+			"title": "Geen geluid van de microfoon",
+			"body": "Kijk of hij niet uit staat of door een andere app wordt gebruikt en probeer het opnieuw."
+		},
+		"retry": "Opnieuw"
+	},
+	"selector": {
+		"title": "Stemmingen",
+		"guitar": "Gitaar",
+		"ukulele": "Ukelele",
+		"bass": "Bas",
+		"violin": "Viool",
+		"searchPlaceholder": "Stemmingen zoeken…",
+		"noResults": "Geen stemming gevonden",
+		"new": "Nieuw",
+		"own": "Jouw stemmingen",
+		"all": "Alle stemmingen",
+		"edit": "{name} bewerken"
+	},
+	"settings": {
+		"title": "Instellingen",
+		"panel": "Paneel",
+		"needle": "Naald",
+		"strobe": "Strobe",
+		"graph": "Grafiek",
+		"tolerance": "Gestemd binnen",
+		"cents": "±{n} cent",
+		"referencePitch": "Referentietoon",
+		"referencePitchDown": "1 Hz lager",
+		"referencePitchUp": "1 Hz hoger",
+		"capo": "Capo",
+		"noCapo": "Geen capo",
+		"capoOn": "Capo {n}",
+		"capoDown": "Eén fret lager",
+		"capoUp": "Eén fret hoger",
+		"noteNames": "Namen van de noten",
+		"vibrate": "Trillen als het gestemd is",
+		"theme": "Thema",
+		"light": "Licht",
+		"dark": "Donker",
+		"language": "Taal"
+	},
+	"editor": {
+		"new": "Nieuwe stemming",
+		"edit": "Stemming bewerken",
+		"name": "Naam",
+		"show": "Wat je wijzigt",
+		"notes": "Noten",
+		"fine": "Fijn, in cent",
+		"hear": "Snaar {n} horen",
+		"lower": "Snaar {n} lager",
+		"raise": "Snaar {n} hoger",
+		"count": "Hoeveel snaren",
+		"fewer": "Eén snaar minder",
+		"more": "Eén snaar meer",
+		"save": "Bewaren",
+		"share": "Delen",
+		"delete": "Verwijderen",
+		"copied": "Link gekopieerd",
+		"notShared": "De link kon niet worden gedeeld",
+		"saveTitle": "Wijzigingen bewaren?",
+		"saveBody": "Je hebt ‘{name}’ gewijzigd.",
+		"discard": "Niet bewaren",
+		"deleteTitle": "Deze stemming verwijderen?",
+		"deleteBody": "‘{name}’ kan niet worden teruggehaald.",
+		"keep": "Houden"
+	},
+	"common": {
+		"close": "Sluiten",
+		"clear": "Wissen",
+		"hertz": "{n} Hz"
+	}
+}

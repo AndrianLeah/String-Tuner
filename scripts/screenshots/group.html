@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+	Several phones side by side, for the README and the link preview. pictures.mjs fills <body> with
+	one .phone for each picture (390 × 844 at 2x), and sets --height, the height of a screen.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<style>
+			body {
+				--height: 760px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 52px;
+				height: 100vh;
+				margin: 0;
+				overflow: hidden;
+				background: #090b0c;
+			}
+			/* A lamp panel seen from very near, almost off */
+			body::before {
+				content: '';
+				position: absolute;
+				inset: 0;
+				z-index: -1;
+				background: radial-gradient(circle, #1a1e20 4px, transparent 4.6px) 50% 50% / 14px 14px;
+			}
+			.phone {
+				flex: none;
+				padding: 10px;
+				border-radius: 54px;
+				background: #000;
+				box-shadow:
+					0 0 0 1.5px #3a4144,
+					0 30px 70px rgb(0 0 0 / 60%);
+			}
+			.phone img {
+				display: block;
+				height: var(--height);
+				border-radius: 44px;
+			}
+		</style>
+	</head>
+	<body></body>
+</html>

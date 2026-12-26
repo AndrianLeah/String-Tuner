@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import GuitarTuner from '../components/GuitarTuner.vue'
 import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
-import { i18n } from '../i18n'
+import { i18n, showLanguage } from '../i18n'
 import { openTuner } from '../test/session'
 import { installFakeAudio, VirtualInstrument } from '../test/virtualInstrument'
 import { useTuner } from './useTuner'
@@ -35,7 +35,7 @@ function screen() {
 		wrapper,
 		text: () => wrapper.text(),
 		async press() {
-			await wrapper.find('.controls .ui-button').trigger('click')
+			await wrapper.find('.start-key').trigger('click')
 			await vi.advanceTimersByTimeAsync(50)
 		},
 	}
@@ -189,7 +189,7 @@ describe('what the player reads', () => {
 		await press()
 		expect(wrapper.find('[role="alert"]').text()).toContain('The microphone is blocked')
 		expect(text()).toContain('Tap the icon next to the web address')
-		expect(wrapper.find('.controls .ui-button').text()).toBe('Try again')
+		expect(wrapper.find('.start-key').text()).toBe('Try again')
 		expect(text()).not.toContain('BROWSER WORDS')
 
 		installFakeAudio(new VirtualInstrument())
@@ -210,7 +210,7 @@ describe('what the player reads', () => {
 	})
 
 	it('in Italian too', async () => {
-		i18n.global.locale.value = 'it'
+		await showLanguage('it')
 		refuse('NotReadableError')
 		const { text, press, wrapper } = screen()
 		await press()

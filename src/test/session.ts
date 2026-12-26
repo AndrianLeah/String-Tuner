@@ -23,7 +23,8 @@ export async function openTuner(tuning: TuningPreset, room: InstrumentOptions = 
 	const { context, track } = installFakeAudio(instrument)
 	previous?.stop()
 	const active = ref(tuning)
-	const tuner = useTuner(active)
+	const toleranceCents = ref(3)
+	const tuner = useTuner(active, toleranceCents)
 	previous = tuner
 	await tuner.start()
 
@@ -54,6 +55,7 @@ export async function openTuner(tuning: TuningPreset, room: InstrumentOptions = 
 	}
 	return {
 		active,
+		toleranceCents,
 		tuner,
 		instrument,
 		/** The sound's own clock, and the microphone's track */

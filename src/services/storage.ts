@@ -8,10 +8,19 @@ export interface IStorage {
 	remove(key: string): void
 }
 
+/** Storage can be switched off, or full: what cannot be read is not there, what cannot be written lasts until the app is closed */
+function attempt<T>(work: () => T, otherwise: T): T {
+	try {
+		return work()
+	} catch {
+		return otherwise
+	}
+}
+
 export const browserStorage: IStorage = {
-	get: (key) => localStorage.getItem(key),
-	set: (key, value) => localStorage.setItem(key, value),
-	remove: (key) => localStorage.removeItem(key),
+	get: (key) => attempt(() => localStorage.getItem(key), null),
+	set: (key, value) => attempt(() => localStorage.setItem(key, value), undefined),
+	remove: (key) => attempt(() => localStorage.removeItem(key), undefined),
 }
 
 /**

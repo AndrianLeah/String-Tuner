@@ -1,6 +1,5 @@
 {
 	"tuner": {
-		"strSuffix": "str",
 		"allTuned": "All strings in tune!",
 		"string": "String {n}",
 		"pluck": "Pluck a string",
@@ -10,7 +9,26 @@
 		"hintInRange": "Hold steady…",
 		"start": "Start",
 		"starting": "Starting…",
-		"stop": "Stop"
+		"stop": "Stop",
+		"ready": "Ready to tune",
+		"hearString": "Tap a string to hear it",
+		"hearNote": "Tap a note to hear it",
+		"playing": "Playing {note}",
+		"playNote": "Play a note",
+		"anyNote": "Any note",
+		"pluckString": "Pluck string {n}",
+		"locked": "Locked. Tap {note} to unlock",
+		"stringLocked": "String {n}, locked",
+		"nearest": "Nearest note",
+		"inTune": "In tune",
+		"inTuneNote": "In tune",
+		"withCapo": "{name}, capo {n}",
+		"stringKey": "String {n}, {note}"
+	},
+	"tuning": {
+		"mine": "My tuning",
+		"chromatic": "Chromatic",
+		"strings": "{n} string | {n} strings"
 	},
 	"mic": {
 		"asking": {
@@ -50,24 +68,64 @@
 		"ukulele": "Ukulele",
 		"bass": "Bass",
 		"violin": "Violin",
-		"custom": "custom",
 		"searchPlaceholder": "Search tunings…",
 		"noResults": "No tunings found",
-		"delete": "Delete {name}"
+		"new": "New",
+		"own": "Your tunings",
+		"all": "All tunings",
+		"edit": "Edit {name}"
 	},
 	"settings": {
 		"title": "Settings",
+		"panel": "Panel",
+		"needle": "Needle",
+		"strobe": "Strobe",
+		"graph": "Graph",
+		"tolerance": "In tune within",
+		"cents": "±{n} cent",
+		"referencePitch": "Reference pitch",
+		"referencePitchDown": "Lower by 1 Hz",
+		"referencePitchUp": "Raise by 1 Hz",
+		"capo": "Capo",
+		"noCapo": "No capo",
+		"capoOn": "Capo {n}",
+		"capoDown": "One fret lower",
+		"capoUp": "One fret higher",
+		"noteNames": "Note names",
+		"vibrate": "Vibrate when in tune",
 		"theme": "Theme",
 		"light": "Light",
 		"dark": "Dark",
-		"language": "Language",
-		"referencePitch": "Reference pitch",
-		"referencePitchValue": "A4 = {hz} Hz",
-		"referencePitchDown": "Lower by 1 Hz",
-		"referencePitchUp": "Raise by 1 Hz"
+		"language": "Language"
+	},
+	"editor": {
+		"new": "New tuning",
+		"edit": "Edit tuning",
+		"name": "Name",
+		"show": "What to change",
+		"notes": "Notes",
+		"fine": "Fine, in cents",
+		"hear": "Hear string {n}",
+		"lower": "Lower string {n}",
+		"raise": "Raise string {n}",
+		"count": "How many strings",
+		"fewer": "One string fewer",
+		"more": "One string more",
+		"save": "Save",
+		"share": "Share",
+		"delete": "Delete",
+		"copied": "Link copied",
+		"notShared": "The link could not be shared",
+		"saveTitle": "Save your changes?",
+		"saveBody": "You changed “{name}”.",
+		"discard": "Discard",
+		"deleteTitle": "Delete this tuning?",
+		"deleteBody": "“{name}” cannot be brought back.",
+		"keep": "Keep"
 	},
 	"common": {
 		"close": "Close",
-		"clear": "Clear"
+		"clear": "Clear",
+		"hertz": "{n} Hz"
 	}
 }

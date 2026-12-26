@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Alle Saiten gestimmt!",
+		"string": "Saite {n}",
+		"pluck": "Saite anschlagen",
+		"anyString": "Egal welche, egal in welcher Reihenfolge",
+		"hintTooHigh": "Tiefer stimmen",
+		"hintTooLow": "Höher stimmen",
+		"hintInRange": "So halten …",
+		"start": "Start",
+		"starting": "Startet …",
+		"stop": "Stopp",
+		"ready": "Bereit zum Stimmen",
+		"hearString": "Tippe auf eine Saite, um sie zu hören",
+		"hearNote": "Tippe auf eine Note, um sie zu hören",
+		"playing": "{note} erklingt",
+		"playNote": "Spiel einen Ton",
+		"anyNote": "Beliebiger Ton",
+		"pluckString": "Saite {n} anschlagen",
+		"locked": "Fixiert. Tippe auf {note} zum Lösen",
+		"stringLocked": "Saite {n}, fixiert",
+		"nearest": "Nächster Ton",
+		"inTune": "Gestimmt",
+		"inTuneNote": "Stimmt",
+		"withCapo": "{name}, Kapo {n}",
+		"stringKey": "Saite {n}, {note}"
+	},
+	"tuning": {
+		"mine": "Meine Stimmung",
+		"chromatic": "Chromatisch",
+		"strings": "{n} Saite | {n} Saiten"
+	},
+	"mic": {
+		"asking": {
+			"title": "Mikrofon erlauben",
+			"body": "Dein Gerät fragt um Erlaubnis. Der Ton verlässt es nie."
+		},
+		"blocked": {
+			"title": "Das Mikrofon ist gesperrt",
+			"body": "Tippe auf das Symbol neben der Webadresse, erlaube das Mikrofon für diese Seite und versuche es noch einmal.",
+			"bodyAndroid": "Öffne die Einstellungen des Handys, erlaube String Tuner das Mikrofon und komm hierher zurück."
+		},
+		"missing": {
+			"title": "Kein Mikrofon gefunden",
+			"body": "Schließe ein Mikrofon oder ein Headset an und versuche es noch einmal."
+		},
+		"busy": {
+			"title": "Das Mikrofon ist belegt",
+			"body": "Eine andere App benutzt es. Schließe sie und versuche es noch einmal."
+		},
+		"failed": {
+			"title": "Das Mikrofon ist nicht gestartet",
+			"body": "Schließe String Tuner, öffne es wieder und versuche es noch einmal."
+		},
+		"lost": {
+			"title": "Das Mikrofon hat aufgehört",
+			"body": "Starte wieder, wenn du bereit bist."
+		},
+		"silent": {
+			"title": "Kein Ton vom Mikrofon",
+			"body": "Prüfe, ob es ausgeschaltet ist oder eine andere App es benutzt, und versuche es noch einmal."
+		},
+		"retry": "Noch einmal"
+	},
+	"selector": {
+		"title": "Stimmungen",
+		"guitar": "Gitarre",
+		"ukulele": "Ukulele",
+		"bass": "Bass",
+		"violin": "Geige",
+		"searchPlaceholder": "Stimmungen suchen …",
+		"noResults": "Keine Stimmung gefunden",
+		"new": "Neu",
+		"own": "Deine Stimmungen",
+		"all": "Alle Stimmungen",
+		"edit": "{name} bearbeiten"
+	},
+	"settings": {
+		"title": "Einstellungen",
+		"panel": "Anzeige",
+		"needle": "Nadel",
+		"strobe": "Strobo",
+		"graph": "Kurve",
+		"tolerance": "Gestimmt innerhalb von",
+		"cents": "±{n} Cent",
+		"referencePitch": "Kammerton",
+		"referencePitchDown": "1 Hz tiefer",
+		"referencePitchUp": "1 Hz höher",
+		"capo": "Kapodaster",
+		"noCapo": "Kein Kapodaster",
+		"capoOn": "Kapodaster {n}",
+		"capoDown": "Ein Bund tiefer",
+		"capoUp": "Ein Bund höher",
+		"noteNames": "Notennamen",
+		"vibrate": "Vibrieren, wenn gestimmt",
+		"theme": "Design",
+		"light": "Hell",
+		"dark": "Dunkel",
+		"language": "Sprache"
+	},
+	"editor": {
+		"new": "Neue Stimmung",
+		"edit": "Stimmung ändern",
+		"name": "Name",
+		"show": "Was ändern",
+		"notes": "Noten",
+		"fine": "Fein, in Cent",
+		"hear": "Saite {n} anhören",
+		"lower": "Saite {n} tiefer",
+		"raise": "Saite {n} höher",
+		"count": "Wie viele Saiten",
+		"fewer": "Eine Saite weniger",
+		"more": "Eine Saite mehr",
+		"save": "Speichern",
+		"share": "Teilen",
+		"delete": "Löschen",
+		"copied": "Link kopiert",
+		"notShared": "Der Link konnte nicht geteilt werden",
+		"saveTitle": "Änderungen speichern?",
+		"saveBody": "Du hast „{name}“ geändert.",
+		"discard": "Verwerfen",
+		"deleteTitle": "Diese Stimmung löschen?",
+		"deleteBody": "„{name}“ lässt sich nicht wiederherstellen.",
+		"keep": "Behalten"
+	},
+	"common": {
+		"close": "Schließen",
+		"clear": "Leeren",
+		"hertz": "{n} Hz"
+	}
+}

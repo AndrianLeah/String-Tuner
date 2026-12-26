@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "所有弦已调准！",
+		"string": "第 {n} 弦",
+		"pluck": "拨动一根琴弦",
+		"anyString": "任意一根，顺序不限",
+		"hintTooHigh": "调低",
+		"hintTooLow": "调高",
+		"hintInRange": "保持…",
+		"start": "开始",
+		"starting": "正在启动…",
+		"stop": "停止",
+		"ready": "准备调音",
+		"hearString": "点按琴弦可试听",
+		"hearNote": "点按音名可试听",
+		"playing": "正在播放 {note}",
+		"playNote": "弹一个音",
+		"anyNote": "任意音高",
+		"pluckString": "拨动第 {n} 弦",
+		"locked": "已锁定。点按 {note} 解锁",
+		"stringLocked": "第 {n} 弦，已锁定",
+		"nearest": "最接近的音",
+		"inTune": "已调准",
+		"inTuneNote": "已调准",
+		"withCapo": "{name}，变调夹 {n} 品",
+		"stringKey": "第 {n} 弦，{note}"
+	},
+	"tuning": {
+		"mine": "我的调弦",
+		"chromatic": "半音阶",
+		"strings": "{n} 弦"
+	},
+	"mic": {
+		"asking": {
+			"title": "请允许使用麦克风",
+			"body": "设备正在请求权限。声音绝不会离开本设备。"
+		},
+		"blocked": {
+			"title": "麦克风已被禁用",
+			"body": "点按网址旁的图标，允许此网站使用麦克风，然后重试。",
+			"bodyAndroid": "打开手机设置，允许 String Tuner 使用麦克风，然后返回这里。"
+		},
+		"missing": {
+			"title": "未找到麦克风",
+			"body": "请连接麦克风或带麦克风的耳机，然后重试。"
+		},
+		"busy": {
+			"title": "麦克风正被占用",
+			"body": "另一个应用正在使用它。请关闭该应用，然后重试。"
+		},
+		"failed": {
+			"title": "麦克风未能启动",
+			"body": "请关闭 String Tuner，重新打开后再试一次。"
+		},
+		"lost": {
+			"title": "麦克风已停止",
+			"body": "准备好后请重新开始。"
+		},
+		"silent": {
+			"title": "麦克风没有声音",
+			"body": "请检查麦克风是否已关闭或正被其他应用使用，然后重试。"
+		},
+		"retry": "重试"
+	},
+	"selector": {
+		"title": "调弦方式",
+		"guitar": "吉他",
+		"ukulele": "尤克里里",
+		"bass": "贝斯",
+		"violin": "小提琴",
+		"searchPlaceholder": "搜索调弦…",
+		"noResults": "未找到调弦",
+		"new": "新建",
+		"own": "我的调弦",
+		"all": "全部调弦",
+		"edit": "编辑 {name}"
+	},
+	"settings": {
+		"title": "设置",
+		"panel": "面板",
+		"needle": "指针",
+		"strobe": "频闪",
+		"graph": "曲线",
+		"tolerance": "音准容差",
+		"cents": "±{n} 音分",
+		"referencePitch": "基准音高",
+		"referencePitchDown": "降低 1 Hz",
+		"referencePitchUp": "升高 1 Hz",
+		"capo": "变调夹",
+		"noCapo": "无变调夹",
+		"capoOn": "变调夹 {n} 品",
+		"capoDown": "低一品",
+		"capoUp": "高一品",
+		"noteNames": "音名",
+		"vibrate": "调准时振动",
+		"theme": "主题",
+		"light": "浅色",
+		"dark": "深色",
+		"language": "语言"
+	},
+	"editor": {
+		"new": "新建调弦",
+		"edit": "编辑调弦",
+		"name": "名称",
+		"show": "调整内容",
+		"notes": "音名",
+		"fine": "微调（音分）",
+		"hear": "试听第 {n} 弦",
+		"lower": "降低第 {n} 弦",
+		"raise": "升高第 {n} 弦",
+		"count": "弦数",
+		"fewer": "减少一根弦",
+		"more": "增加一根弦",
+		"save": "保存",
+		"share": "分享",
+		"delete": "删除",
+		"copied": "链接已复制",
+		"notShared": "无法分享链接",
+		"saveTitle": "保存更改吗？",
+		"saveBody": "你更改了“{name}”。",
+		"discard": "放弃",
+		"deleteTitle": "删除此调弦吗？",
+		"deleteBody": "“{name}”删除后无法恢复。",
+		"keep": "保留"
+	},
+	"common": {
+		"close": "关闭",
+		"clear": "清除",
+		"hertz": "{n} Hz"
+	}
+}

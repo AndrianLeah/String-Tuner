@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Toutes les cordes sont accordées !",
+		"string": "Corde {n}",
+		"pluck": "Pincez une corde",
+		"anyString": "Au choix, dans n’importe quel ordre",
+		"hintTooHigh": "Baissez",
+		"hintTooLow": "Montez",
+		"hintInRange": "Ne bougez plus…",
+		"start": "Démarrer",
+		"starting": "Démarrage…",
+		"stop": "Arrêter",
+		"ready": "Prêt à accorder",
+		"hearString": "Touchez une corde pour l’entendre",
+		"hearNote": "Touchez une note pour l’entendre",
+		"playing": "Écoutez {note}",
+		"playNote": "Jouez une note",
+		"anyNote": "N’importe quelle note",
+		"pluckString": "Pincez la corde {n}",
+		"locked": "Fixée. Touchez {note} pour la libérer",
+		"stringLocked": "Corde {n}, fixée",
+		"nearest": "Note la plus proche",
+		"inTune": "Accordée",
+		"inTuneNote": "Juste",
+		"withCapo": "{name}, capo {n}",
+		"stringKey": "Corde {n}, {note}"
+	},
+	"tuning": {
+		"mine": "Mon accordage",
+		"chromatic": "Chromatique",
+		"strings": "{n} corde | {n} cordes"
+	},
+	"mic": {
+		"asking": {
+			"title": "Autorisez le micro",
+			"body": "Votre appareil demande l’autorisation. Le son ne le quitte jamais."
+		},
+		"blocked": {
+			"title": "Le micro est bloqué",
+			"body": "Touchez l’icône à côté de l’adresse, autorisez le micro pour ce site, puis réessayez.",
+			"bodyAndroid": "Ouvrez les paramètres du téléphone, autorisez le micro pour String Tuner, puis revenez ici."
+		},
+		"missing": {
+			"title": "Aucun micro trouvé",
+			"body": "Branchez un micro ou un casque avec micro, puis réessayez."
+		},
+		"busy": {
+			"title": "Le micro est occupé",
+			"body": "Une autre application l’utilise. Fermez-la, puis réessayez."
+		},
+		"failed": {
+			"title": "Le micro n’a pas démarré",
+			"body": "Fermez String Tuner, rouvrez-la, puis réessayez."
+		},
+		"lost": {
+			"title": "Le micro s’est arrêté",
+			"body": "Redémarrez quand vous voulez."
+		},
+		"silent": {
+			"title": "Aucun son du micro",
+			"body": "Vérifiez qu’il n’est pas coupé ni utilisé par une autre application, puis réessayez."
+		},
+		"retry": "Réessayer"
+	},
+	"selector": {
+		"title": "Accordages",
+		"guitar": "Guitare",
+		"ukulele": "Ukulélé",
+		"bass": "Basse",
+		"violin": "Violon",
+		"searchPlaceholder": "Chercher un accordage…",
+		"noResults": "Aucun accordage trouvé",
+		"new": "Créer",
+		"own": "Vos accordages",
+		"all": "Tous les accordages",
+		"edit": "Modifier {name}"
+	},
+	"settings": {
+		"title": "Réglages",
+		"panel": "Panneau",
+		"needle": "Aiguille",
+		"strobe": "Strobo",
+		"graph": "Courbe",
+		"tolerance": "Accordée à",
+		"cents": "±{n} cent",
+		"referencePitch": "Diapason",
+		"referencePitchDown": "Baisser de 1 Hz",
+		"referencePitchUp": "Monter de 1 Hz",
+		"capo": "Capodastre",
+		"noCapo": "Sans capodastre",
+		"capoOn": "Capodastre {n}",
+		"capoDown": "Une case plus bas",
+		"capoUp": "Une case plus haut",
+		"noteNames": "Noms des notes",
+		"vibrate": "Vibrer quand c’est juste",
+		"theme": "Thème",
+		"light": "Clair",
+		"dark": "Sombre",
+		"language": "Langue"
+	},
+	"editor": {
+		"new": "Nouvel accordage",
+		"edit": "Modifier l’accordage",
+		"name": "Nom",
+		"show": "Que modifier",
+		"notes": "Notes",
+		"fine": "Fin, en cents",
+		"hear": "Écouter la corde {n}",
+		"lower": "Baisser la corde {n}",
+		"raise": "Monter la corde {n}",
+		"count": "Combien de cordes",
+		"fewer": "Une corde de moins",
+		"more": "Une corde de plus",
+		"save": "Enregistrer",
+		"share": "Partager",
+		"delete": "Supprimer",
+		"copied": "Lien copié",
+		"notShared": "Impossible de partager le lien",
+		"saveTitle": "Enregistrer les modifications ?",
+		"saveBody": "Vous avez modifié « {name} ».",
+		"discard": "Abandonner",
+		"deleteTitle": "Supprimer cet accordage ?",
+		"deleteBody": "« {name} » ne pourra pas être récupéré.",
+		"keep": "Garder"
+	},
+	"common": {
+		"close": "Fermer",
+		"clear": "Effacer",
+		"hertz": "{n} Hz"
+	}
+}

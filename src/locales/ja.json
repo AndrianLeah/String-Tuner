@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "すべての弦が合いました！",
+		"string": "{n}弦",
+		"pluck": "弦を弾いてください",
+		"anyString": "どの弦からでも、順番は自由です",
+		"hintTooHigh": "下げる",
+		"hintTooLow": "上げる",
+		"hintInRange": "そのまま…",
+		"start": "スタート",
+		"starting": "起動中…",
+		"stop": "ストップ",
+		"ready": "準備ができました",
+		"hearString": "弦をタップすると音が鳴ります",
+		"hearNote": "音名をタップすると音が鳴ります",
+		"playing": "{note} を再生中",
+		"playNote": "音を鳴らしてください",
+		"anyNote": "どの音でも",
+		"pluckString": "{n}弦を弾いてください",
+		"locked": "固定中。{note} をタップで解除",
+		"stringLocked": "{n}弦（固定中）",
+		"nearest": "いちばん近い音",
+		"inTune": "合いました",
+		"inTuneNote": "合いました",
+		"withCapo": "{name}、カポ {n}",
+		"stringKey": "{n}弦、{note}"
+	},
+	"tuning": {
+		"mine": "マイチューニング",
+		"chromatic": "クロマチック",
+		"strings": "{n}弦"
+	},
+	"mic": {
+		"asking": {
+			"title": "マイクを許可してください",
+			"body": "端末が許可を求めています。音が端末の外に出ることはありません。"
+		},
+		"blocked": {
+			"title": "マイクがブロックされています",
+			"body": "アドレスの横のアイコンをタップし、このサイトにマイクを許可してから、もう一度お試しください。",
+			"bodyAndroid": "スマートフォンの設定で String Tuner にマイクを許可してから、ここに戻ってください。"
+		},
+		"missing": {
+			"title": "マイクが見つかりません",
+			"body": "マイクかマイク付きヘッドセットをつないで、もう一度お試しください。"
+		},
+		"busy": {
+			"title": "マイクが使用中です",
+			"body": "ほかのアプリが使っています。そのアプリを閉じて、もう一度お試しください。"
+		},
+		"failed": {
+			"title": "マイクを起動できませんでした",
+			"body": "String Tuner を閉じて開き直し、もう一度お試しください。"
+		},
+		"lost": {
+			"title": "マイクが止まりました",
+			"body": "準備ができたら、もう一度スタートしてください。"
+		},
+		"silent": {
+			"title": "マイクから音が届きません",
+			"body": "マイクがオフになっていないか、ほかのアプリが使っていないかを確かめて、もう一度お試しください。"
+		},
+		"retry": "もう一度"
+	},
+	"selector": {
+		"title": "チューニング",
+		"guitar": "ギター",
+		"ukulele": "ウクレレ",
+		"bass": "ベース",
+		"violin": "バイオリン",
+		"searchPlaceholder": "チューニングを検索…",
+		"noResults": "見つかりませんでした",
+		"new": "新規",
+		"own": "自分のチューニング",
+		"all": "すべてのチューニング",
+		"edit": "{name} を編集"
+	},
+	"settings": {
+		"title": "設定",
+		"panel": "パネル",
+		"needle": "針",
+		"strobe": "ストロボ",
+		"graph": "グラフ",
+		"tolerance": "合ったとみなす範囲",
+		"cents": "±{n} セント",
+		"referencePitch": "基準ピッチ",
+		"referencePitchDown": "1 Hz 下げる",
+		"referencePitchUp": "1 Hz 上げる",
+		"capo": "カポ",
+		"noCapo": "カポなし",
+		"capoOn": "カポ {n}",
+		"capoDown": "1フレット下げる",
+		"capoUp": "1フレット上げる",
+		"noteNames": "音名",
+		"vibrate": "合ったら振動する",
+		"theme": "テーマ",
+		"light": "ライト",
+		"dark": "ダーク",
+		"language": "言語"
+	},
+	"editor": {
+		"new": "新しいチューニング",
+		"edit": "チューニングを編集",
+		"name": "名前",
+		"show": "変えるもの",
+		"notes": "音",
+		"fine": "微調整（セント）",
+		"hear": "{n}弦を聴く",
+		"lower": "{n}弦を下げる",
+		"raise": "{n}弦を上げる",
+		"count": "弦の数",
+		"fewer": "弦を1本減らす",
+		"more": "弦を1本増やす",
+		"save": "保存",
+		"share": "共有",
+		"delete": "削除",
+		"copied": "リンクをコピーしました",
+		"notShared": "リンクを共有できませんでした",
+		"saveTitle": "変更を保存しますか？",
+		"saveBody": "「{name}」が変更されています。",
+		"discard": "破棄",
+		"deleteTitle": "このチューニングを削除しますか？",
+		"deleteBody": "「{name}」は元に戻せません。",
+		"keep": "残す"
+	},
+	"common": {
+		"close": "閉じる",
+		"clear": "消去",
+		"hertz": "{n} Hz"
+	}
+}

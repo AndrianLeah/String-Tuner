@@ -1,86 +1,71 @@
 # Design system
 
-The interface is built from the pieces in this folder. They come from the Liquid Glass mockups in
-[`mockup/`](../../mockup/README.md): the tokens are the variables of the FigCraft file, the icons
-are its vectors.
+The interface is built from the pieces in this folder. They come from the FigCraft file in
+[`mockup/`](../../mockup/README.md): its variables are the tokens, its components the pieces. A test
+(`tokens.test.ts`) keeps the two the same, and checks that everything can be read.
 
-The screens in `src/components` put these pieces together. They size the pieces through tokens and
-do not restyle them. A new screen should need no new colours, radii or shadows. If it does, add
-them here first.
+The screens in `src/components` put these pieces together. They size them through tokens and do not
+restyle them. A new screen should need no new colours or sizes; if it does, add them here first.
 
 ## Layers
 
-| File                   | What it holds                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `styles/tokens.css`    | Every colour (dark and light), spacing, radius, size, font, shadow, blur and duration, as custom properties |
-| `styles/base.css`      | Page defaults: reset, font, the focus ring, reduced motion                                                  |
-| `styles/materials.css` | The three materials as classes, and the shared interaction states                                           |
-| `styles/motion.css`    | The shared transitions (`ui-fade`, `ui-swap`, `ui-pop`) and keyframes (`ui-rise`, `ui-draw`)                |
-| `index.css`            | Imports the styles above; `main.ts` loads it once                                                           |
-| `icons.ts`             | The icon set, on a 24 px grid                                                                               |
-| `motion.ts`            | `revealChange()`: a whole-page change that opens as a circle from the last tap                              |
-| `index.ts`             | Exports every component                                                                                     |
+| File                | What it holds                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `styles/tokens.css` | Every colour (dark and light), space, corner, size, type style and time                    |
+| `styles/base.css`   | Page defaults: reset, font, the focus ring, reduced motion                                 |
+| `styles/motion.css` | A stroke that draws itself, and the change of theme                                        |
+| `styles/sheet.css`  | What sheets and dialogs share: the shade, the panel, `<Transition name="ui-sheet">`        |
+| `index.css`         | Imports the styles above; `main.ts` loads it once                                          |
+| `lampKey.ts`        | The pictures on the lamp keys: their lamps, how they move, the ring that leaves the finger |
+| `modal.ts`          | `useModal()`: focus in, kept, and given back; Escape                                       |
+| `motion.ts`         | `revealChange()`: a whole-page change that opens as a circle from the last tap             |
+| `index.ts`          | Exports every component                                                                    |
 
-## Materials
+The font is Onest. It lacks ♯ and ♭: `scripts/fonts/signs.py` draws them.
 
-Liquid Glass is used sparingly: never in the content layer, and never on top of another glass.
+## Two kinds of picture
 
-| Class              | Use                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| `.ui-glass`        | Controls on the background: the tuning pill, icon buttons, the chip track, Start/Stop |
-| `.ui-glass--sheet` | Sheets and dialogs. Inside them use filled controls only                              |
-| `.ui-material`     | Content: the ring lens, the meter, the card on tablet and desktop                     |
-| `.ui-pressable`    | Hover and pressed veils, a slight swell when pressed, 40 % when disabled              |
+- **A picture you press is a lamp key** (`UiLampKey`): a small piece of the panel, with the picture
+  lit on it. The pictures are in [`src/panel/lampIcons.ts`](../panel/lampIcons.ts), one `#` a lamp.
+- **A mark that belongs to a word is a smooth line** (`UiMark`), as heavy as the letters beside it:
+  the arrow of "Tune up", the check of a chosen row.
 
 ## Colour
 
-Each colour has one meaning:
-
-- **Accent** (`--accent`, `--accent-fill`, `--accent-tint`): selection and the one primary action.
-- **Green** (`--green…`): in tune.
-- **Orange** (`--warn…`): out of tune.
-- **Red** (`--error`): errors only.
-
-Everything else is neutral. Selected segments are white or grey, not coloured.
+Everything is ink on a neutral surface, and what is chosen is turned: light on dark becomes dark on
+light. Only two colours have a meaning: **orange** (`--state-off`, `--lamp-off`), out of tune, and
+**green** (`--state-ok`, `--lamp-ok`), in tune. Orange also fills the button that deletes.
 
 ## Components
 
-| Component            | Props                                                                                          | Notes                                                                                                                                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UiIcon`             | `name`, `size`, `strokeWidth`, `label`, `draw`                                                 | Decorative unless it has a `label`. With `draw` its strokes draw themselves in                                                                                                                                   |
-| `UiSurface`          | `material` (`glass` / `sheet` / `thin`), `radius`, `as`                                        | A container made of one material                                                                                                                                                                                 |
-| `UiButton`           | `variant` (`primary` / `glass`), `size` (`lg` / `xl`), `align`, `block`, `loading`, `disabled` | Slots: `leading`, default, `trailing`. With `loading` it is busy and shows a spinner                                                                                                                             |
-| `UiIconButton`       | `icon`, `label`, `variant` (`glass` / `fill` / `plain`)                                        | `label` is required: the button has no text                                                                                                                                                                      |
-| `UiSegmentedControl` | `options`, `label`, `size` (`sm` / `md` / `lg`), `v-model`                                     | A radio group: arrow keys move the choice                                                                                                                                                                        |
-| `UiStepper`          | `label`, `min`, `max`, `step`, `valueText`, `decrementLabel`, `incrementLabel`, `v-model`      | − and + around the value, in the segmented control's track. A spin button: arrow keys step it, Home and End go to the bounds. The buttons stay out of the Tab order and are dimmed at the bounds                 |
-| `UiSearchField`      | `label`, `clearLabel`, `placeholder`, `size`, `autofocus`, `v-model`                           | Clear button while there is text                                                                                                                                                                                 |
-| `UiListRow`          | `title`, `selected`                                                                            | Slots: `meta`, default (second line), `action` (kept outside the row's button)                                                                                                                                   |
-| `UiStatusPill`       | `tone` (`success` / `warning` / `neutral`), `icon`, `hidden`                                   | Tokens: `--status-pill-height`, `--status-pill-font-size`                                                                                                                                                        |
-| `UiSection`          | `label`                                                                                        | A labelled group inside a sheet                                                                                                                                                                                  |
-| `UiSheet`            | `title`, `closeLabel`, `size` (`md` / `lg`)                                                    | Slots: default (scrolls), `toolbar`, `subheader`. A bottom sheet on a phone, a dialog on wider screens. Closes with Escape or a tap outside, and keeps focus inside. Animate with `<Transition name="ui-sheet">` |
+| Component            | Props                                                                                     | Notes                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UiLampKey`          | `icon`, `label`, `size` (48 / 56 / 64), `round`, `active`, `invert`                       | `active` says on or off to a screen reader too; with `invert` it turns while on                                                                             |
+| `LampFace`           | `icon`, `width`, `height`, `round`, `active`, `look`, `enters`                            | The picture alone, on a canvas                                                                                                                              |
+| `UiMark`             | `name`                                                                                    | 24 px. Always beside a word that says the same                                                                                                              |
+| `UiButton`           | `variant` (`main` / `plain` / `danger`), `size` (48 / 56 / 64), `block`, `loading`        | Slots: `mark`, default                                                                                                                                      |
+| `UiSegmentedControl` | `options`, `label`, `v-model`                                                             | A radio group: arrow keys move the choice. Slot `picture`, over each label                                                                                  |
+| `UiStepper`          | `label`, `min`, `max`, `step`, `valueText`, `decrementLabel`, `incrementLabel`, `v-model` | A spin button: arrow keys, Home and End. A key held down goes on, then faster                                                                               |
+| `UiToggle`           | `label`, `v-model`                                                                        | The whole row is the switch                                                                                                                                 |
+| `UiTextField`        | `label`, `placeholder`, `maxlength`, `v-model`                                            |                                                                                                                                                             |
+| `UiSearchField`      | `label`, `clearLabel`, `placeholder`, `v-model`                                           | Clear mark while there is text                                                                                                                              |
+| `UiListRow`          | `title`, `selected`                                                                       | Slots: default (second line), `meta`, `action` (outside the row's own button)                                                                               |
+| `UiSection`          | `label`                                                                                   | A labelled group inside a sheet                                                                                                                             |
+| `UiSheet`            | `title`, `closeLabel`, `size` (`md` / `lg`)                                               | Slots: default (scrolls), `actions`, `toolbar`, `footer`. From the bottom of a phone, in the middle of a larger screen. Closes with Escape or a tap outside |
+| `UiDialog`           | `title`, `body`, `main`, `quiet`                                                          | A question before going on. Escape or a tap outside changes nothing                                                                                         |
 
 ## Motion
 
-Things arrive with `--ease-out` or a gentle `--ease-spring` and leave faster with `--ease-in`.
-Durations are `--duration-fast` (150 ms), `--duration-base` (250 ms) and `--duration-slow` (420 ms).
+Everything answers from where it was touched, and arrives with `--ease-out` or `--ease-spring`. The
+ring on a key starts at the finger; the thumb of a segmented control stretches as it slides; a
+stepper's value comes in from the side of its key and nudges at its limit; a check is drawn. The
+lamps have their own times: they light in `--duration-lamp-on` and fade in `--duration-lamp-off`.
 
-| What moves        | How                                                                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Theme             | The new theme opens as a circle from the tapped button (`revealChange`, View Transitions API). Browsers without the API switch at once       |
-| Segmented control | One thumb slides under the chosen option; the label's weight eases (Nunito is variable)                                                      |
-| Sheet             | The scrim darkens and blurs in while the panel slides up whole. On wider screens the dialog rises and grows a little                         |
-| Buttons           | Press: a slight swell that springs back. Start turning into Stop eases between the two colours                                               |
-| String chips      | The locked outline is one cursor that slides to the next string; a tuned string's check pops in                                              |
-| Ring              | The note is replaced by the next one (`ui-swap`). A confirmed string's arc fades out. At the end the check draws itself and the ring bounces |
-| Screen            | The pieces rise into place one after another when the app opens                                                                              |
-
-Use the shared transitions with Vue: `<Transition name="ui-fade">`, `<Transition name="ui-swap" mode="out-in">`, `<Transition name="ui-pop">`. An element that declares its own `transition` replaces theirs, so it must list `opacity` and `transform` too.
-
-**Reduce Motion** turns every animation off, the theme reveal included.
+**Reduced motion** turns all of it off: every movement goes straight to its end.
 
 ## Accessibility
 
-- Every control is at least 44 pt.
-- Keyboard focus shows a 3 pt accent ring.
-- A state is never shown by colour alone: tuned chips carry a check, hints carry an arrow and a word.
-- _Reduce Transparency_ makes the materials solid. _Increase Contrast_ strengthens their edges. _Reduce Motion_ removes the animations.
+- Every control is at least 48 px high.
+- Words reach 4.5:1 on what they stand on, lamps and focus rings 3:1; the tests check it.
+- Nothing is said by colour alone: there is always a word, an arrow or a sign with it.
+- Lamps are pictures. What they show is also written, and read aloud when it changes.

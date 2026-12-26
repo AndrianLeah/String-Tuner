@@ -1,27 +1,21 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import UiIcon from './UiIcon.vue'
-import UiIconButton from './UiIconButton.vue'
+import { ref } from 'vue'
+import UiMark from './UiMark.vue'
 
-/** A capsule search field with a clear button. */
-const props = withDefaults(
+/** A field to search with, and a mark that clears it. */
+withDefaults(
 	defineProps<{
 		placeholder?: string
 		/** Accessible name of the field */
 		label: string
 		/** Accessible name of the clear button */
 		clearLabel: string
-		size?: 'sm' | 'md'
-		autofocus?: boolean
 	}>(),
-	{ placeholder: '', size: 'md' },
+	{ placeholder: '' },
 )
 const model = defineModel<string>({ default: '' })
 
 const input = ref<HTMLInputElement | null>(null)
-onMounted(() => {
-	if (props.autofocus) input.value?.focus()
-})
 
 function clear() {
 	model.value = ''
@@ -30,19 +24,21 @@ function clear() {
 </script>
 
 <template>
-	<label class="ui-search" :class="`ui-search--${size}`">
-		<UiIcon name="search" class="ui-search__icon" />
+	<label class="ui-search">
+		<UiMark name="search" />
 		<input
 			ref="input"
 			v-model="model"
-			class="ui-search__input"
 			type="search"
 			:placeholder="placeholder"
 			:aria-label="label"
 			autocomplete="off"
 			spellcheck="false"
+			enterkeyhint="search"
 		/>
-		<UiIconButton v-if="model" icon="close" variant="plain" :label="clearLabel" @click="clear" />
+		<button v-if="model" type="button" :aria-label="clearLabel" :title="clearLabel" @click="clear">
+			<UiMark name="clear" />
+		</button>
 	</label>
 </template>
 
@@ -51,29 +47,19 @@ function clear() {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-	padding: 0 var(--space-2) 0 var(--space-3);
-	border-radius: var(--radius-capsule);
-	background: var(--fill-secondary);
-	color: var(--text-tertiary);
+	height: var(--size-control);
+	padding-inline-start: var(--space-4);
+	border-radius: var(--radius-control);
+	background: var(--surface-field);
+	color: var(--text-secondary);
 	cursor: text;
 }
-.ui-search--sm {
-	height: var(--size-control-md);
-}
-.ui-search--md {
-	height: 48px;
-}
-
 .ui-search:focus-within {
-	outline: var(--focus-ring-width) solid var(--accent);
-	outline-offset: 2px;
+	outline: 3px solid var(--state-focus);
+	outline-offset: -3px;
 }
 
-.ui-search__icon {
-	flex: none;
-}
-
-.ui-search__input {
+input {
 	flex: 1;
 	min-width: 0;
 	height: 100%;
@@ -82,15 +68,30 @@ function clear() {
 	outline: none;
 	background: none;
 	color: var(--text-primary);
-	font-size: var(--font-size-callout);
-	font-weight: var(--font-weight-medium);
+	font: var(--type-label);
 	user-select: text;
 	-webkit-user-select: text;
+	appearance: none;
 }
-.ui-search__input::placeholder {
-	color: var(--text-tertiary);
+input::placeholder {
+	color: var(--text-secondary);
+	opacity: 1;
 }
-.ui-search__input::-webkit-search-cancel-button {
+input::-webkit-search-cancel-button {
 	display: none;
+}
+
+button {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: var(--size-hit);
+	height: 100%;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-control);
+	background: none;
+	color: inherit;
+	cursor: pointer;
 }
 </style>

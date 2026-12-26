@@ -3,6 +3,7 @@
  * should be. On the virtual instrument, through the whole chain.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { PRESET_TUNINGS, type TuningPreset } from '../data/tunings'
 import { openTuner } from '../test/session'
 import type { InstrumentOptions } from '../test/virtualInstrument'
@@ -74,4 +75,17 @@ describe.each(STRINGS)('%s', (_name, index) => {
 		// 10 cents over 0.5 s fall at 4 cents a second or faster for the first 0.8 s
 		for (const s of run(800)) expect(s.progress).toBeLessThan(0.2)
 	})
+})
+
+it('a new tolerance reaches a running tuner, which goes on with the same string', async () => {
+	const { pluck, run, tuner, toleranceCents } = await openTuner(PRESET_TUNINGS[0])
+	pluck(1, { cents: 4.5 })
+	run(500)
+	expect(tuner.hint.value).toBe('too-high')
+	toleranceCents.value = 5
+	await nextTick()
+	run(100)
+	expect(tuner.hint.value).toBe('in-range')
+	expect(tuner.isListening.value).toBe(true)
+	expect(tuner.stringIndex.value).toBe(1)
 })

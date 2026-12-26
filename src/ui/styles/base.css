@@ -1,5 +1,14 @@
 /* Resets and page defaults. Everything visual comes from tokens.css. */
 
+/* ♯ and ♭, which Onest does not have (scripts/fonts/signs.py) */
+@font-face {
+	font-family: 'Onest Variable';
+	src: url('../../assets/fonts/signs.woff2') format('woff2');
+	font-weight: 100 900;
+	font-display: swap;
+	unicode-range: U+266D, U+266F;
+}
+
 *,
 *::before,
 *::after {
@@ -14,11 +23,9 @@ html {
 body {
 	margin: 0;
 	min-height: 100dvh;
-	background: var(--bg-base);
+	background: var(--surface-body);
 	color: var(--text-primary);
-	font-family: var(--font-sans);
-	font-size: var(--font-size-callout);
-	line-height: 1.35;
+	font: var(--type-body);
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	/* An instrument app: taps must not select text or flash */
@@ -46,9 +53,9 @@ p {
 	margin: 0;
 }
 
-/* Keyboard focus: a 3 pt accent ring on every control */
+/* Keyboard focus: the same ring on every control */
 :focus-visible {
-	outline: var(--focus-ring-width) solid var(--accent);
+	outline: 3px solid var(--state-focus);
 	outline-offset: 2px;
 }
 

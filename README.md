@@ -4,74 +4,75 @@
 
 ![String Tuner on a phone: a string too low, a string in tune, every string in tune](docs/screenshots/phones.webp)
 
-A chromatic instrument tuner that runs in the browser and on Android. It listens to your microphone in real time, detects the pitch of the note you're playing, and tells you how many cents sharp or flat you are from the target string.
+A tuner for guitar, bass, ukulele and violin that runs in the browser and on Android. It hears which string you pluck and shows, on a panel of lamps, which way to turn the peg and by how much.
 
 ## Features
 
-- Pitch detection built for tuning strings: accurate to a fraction of a cent (pedal tuners are rated ±1 cent), in tune within ±3 cents, and not thrown off by the string you tuned before still ringing
-- Multiple instrument categories: guitar, bass, ukulele, and violin — each with tailored signal-processing parameters
-- Preset tunings (Standard, Drop D, Half Step Down, Open tunings, scordatura variants, and more)
-- Reference pitch calibration, as on a pedal tuner: A4 from 436 to 445 Hz in 1 Hz steps (440 by default), and every string's target follows it
-- Any string, in any order: pluck one and the tuner knows which it is, even while others are still ringing; tap a string to lock it, and only that one is read, its harmonic at the 12th fret included
-- A string is confirmed only once its pitch has settled: a hard pluck starts sharp and falls, and one that would end flat is not passed on its way down
-- Visual stability ring (fills as pitch holds steady) and cents needle with opacity tied to signal confidence
-- Per-string tuned status — confirmed strings turn green with a check, and lose it if they are played again and stay out of tune
-- Says what is wrong with the microphone, and what to do about it, in your language
-- Works without a connection after the first visit, and keeps the screen on while listening
-- Supports flat note display (e.g. Eb instead of D#)
-- Liquid Glass interface in dark and light themes, with a layout for phones (portrait and landscape), tablets and desktop
-- Accessible: 44 pt touch targets, full keyboard use, states shown with icons and words as well as colour, and support for Reduce Motion, Reduce Transparency and Increase Contrast
-- English, Italian, and Chinese (Simplified) UI languages
-- Installable as a web app, and packaged as a native Android app via Capacitor
+**Tuning**
+
+- **Any string, in any order.** Pluck one and the tuner knows which it is, even while others are still ringing. Tap a string to lock it: only that one is read, its harmonic at the 12th fret included.
+- **Exact.** Pitch to a fraction of a cent (pedal tuners are rated ±1 cent). In tune within ±1, ±3 or ±5 cents: you choose.
+- **No false green.** A hard pluck starts sharp and falls; a string is confirmed only once its pitch has settled.
+- **Three views:** needle, strobe and a graph of the last seconds.
+- **Reference tones.** With the tuner stopped, tap a string to hear it.
+- **Chromatic**, for any note.
+
+**Tunings**
+
+- 31 ready ones for guitar, ukulele, bass and violin, with a search.
+- **Your own:** up to 8 strings, each to the note or to the cent. Share one with a link.
+- Capo, and A4 from 400 to 480 Hz: every target follows.
+
+**Everything else**
+
+- 15 languages: English, Italian, Spanish, Portuguese (Brazil), French, German, Dutch, Polish, Turkish, Russian, Ukrainian, Japanese, Korean, Chinese (Simplified and Traditional). Notes as C D E or Do Re Mi.
+- Works without a connection after the first visit, and keeps the screen on while listening.
+- Says what is wrong with the microphone and what to do about it.
+- Dark and light themes, on phones (upright or sideways), tablets and computers.
+- Accessible: keys at least 48 px high, full keyboard use, spoken by screen readers, never colour alone, still when the device asks for less motion.
+- No ads, no account, no tracking. The sound never leaves the device.
+- Installs as a web app; packaged for Android with Capacitor.
 
 ## Screenshots
 
 <table>
   <tr>
-    <td colspan="2"><img src="public/screenshots/desktop-dark.webp" alt="Desktop, dark theme: the ring on the left, the strings, the meter and Stop on the right"></td>
+    <td colspan="2"><img src="docs/screenshots/panels.webp" alt="Three phones: the strobe in the dark theme, the graph in the light theme, and the screen before starting"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/desktop-light.webp" alt="Desktop, light theme: the A string 30 cents low, with Tune up"></td>
-    <td width="50%"><img src="docs/screenshots/desktop-dark-tunings.webp" alt="Desktop: the list of tunings as a dialog, in two columns"></td>
+    <td colspan="2"><img src="docs/screenshots/sheets.webp" alt="Three phones: the list of tunings, the editor of one's own tuning, and the settings"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/phone-landscape-dark.webp" alt="Phone in landscape: controls on the left, the ring on the right"></td>
-    <td width="50%" rowspan="2"><img src="docs/screenshots/tablet-light.webp" alt="Tablet in portrait, light theme: the tuner on a card"></td>
+    <td width="50%"><img src="public/screenshots/desktop-dark.webp" alt="Computer, dark theme: the A string in tune, the panel on the left"></td>
+    <td width="50%"><img src="docs/screenshots/desktop-light.webp" alt="Computer, light theme: the A string 28 cents low, with Tune up"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/sheets.webp" alt="Phone: the tunings sheet and the settings sheet"></td>
+    <td width="50%"><img src="docs/screenshots/desktop-dark-tunings.webp" alt="Computer: the list of tunings in two columns"></td>
+    <td width="50%" rowspan="2"><img src="docs/screenshots/tablet-light.webp" alt="Tablet held upright, light theme"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/phone-landscape-dark.webp" alt="Phone on its side: the panel on the left, the words and keys on the right"></td>
   </tr>
 </table>
 
-The pictures are taken from the running app. [`scripts/screenshots`](scripts/screenshots/README.md) makes them again (so far, the two sheets).
+The pictures are taken from the running app; [`scripts/screenshots`](scripts/screenshots/README.md) makes them again.
 
 ## Tech Stack
 
 - [Vue 3](https://vuejs.org/) + TypeScript
 - [Vite](https://vitejs.dev/)
 - [Capacitor](https://capacitorjs.com/) for Android packaging
-- [vue-i18n](https://vue-i18n.intlify.dev/) for localisation
-- [Nunito](https://fonts.google.com/specimen/Nunito) (SIL Open Font License), bundled with the app
-- [Vitest](https://vitest.dev/) and [ESLint](https://eslint.org/), run on every pull request
+- [vue-i18n](https://vue-i18n.intlify.dev/) for the languages
+- [Onest](https://fonts.google.com/specimen/Onest) (SIL Open Font License), bundled with the app
+- [Vitest](https://vitest.dev/) and [ESLint](https://eslint.org/), run on every pull request, with a limit on what the first visit downloads (`npm run size`)
 
 ## Design
 
-The interface is a small design system in [`src/ui`](src/ui/README.md):
+The app looks like a stage pedal: a panel of small lamps shows the note and how far it is.
 
-- **Tokens:** colours for both themes, spacing, radii, type and effects.
-- **Materials:** the glass and thin materials, as classes.
-- **Components:** buttons, segmented controls, sheets, list rows and the rest.
-
-The screens in `src/components` are built only from these pieces.
-
-The source designs are in [`mockup/`](mockup/README.md):
-
-- **FigCraft file:** the screens for every size, in both themes.
-- **Background:** the "strings in resonance" artwork.
-- **Tokens:** the exported design variables.
-- **Foundations boards:** colours, spacing, type and control states.
-
-The large files are stored with [Git LFS](https://git-lfs.com/). Run `git lfs install` once, then `git lfs pull` to download them after cloning.
+- **The panel** is in [`src/panel`](src/panel): which lamps are lit for each state, how they light and fade, and how they are painted.
+- **The keys and controls** are a small design system in [`src/ui`](src/ui/README.md). The screens in `src/components` are built only from these pieces.
+- **The source designs** are in [`mockup/`](mockup/README.md): the FigCraft file with every screen in both themes, and the VectorCraft drawing of the app's icon. The large files are stored with [Git LFS](https://git-lfs.com/): run `git lfs install` once, then `git lfs pull` after cloning.
 
 ## Signal Processing Architecture
 
@@ -83,7 +84,7 @@ A new note says which string is being tuned; from then on every stage is aimed a
 | Pluck finder | `src/tuner/pluck.ts` | per frame | Which note has just started, whatever is still ringing |
 | Detector | `src/tuner/detector.ts` | per frame | Pitch of the string to a fraction of a cent, its clarity, its share of the sound |
 | Engine | `src/tuner/engine.ts` | per frame | Which string, reading, needle, in tune, confirm |
-| Presentation | `useTuner` | ~30fps (33ms) | Write Vue reactive refs, update needle/ring/hint |
+| Presentation | `useTuner` | ~30fps (33ms) | What the screen shows: the note, the advice, the cents |
 
 ### Capture (useAudioCapture)
 
@@ -114,7 +115,7 @@ A new note says which string is being tuned; from then on every stage is aimed a
 10. **Range** — up to a fifth either way reads as this string (direction to turn); a pitch an octave up (±300¢) is its 2nd harmonic. Anything else, or a phantom, is ignored. A harmonic played at the 12th fret is a new note an octave up: it is read as the string only when that string is locked, because the same pitch can also be another string, tuned a tone down.
 11. **Median of 5 readings** — a single wrong frame never shows.
 12. **Needle smoothing** — 60 ms when steady, 25 ms while the pitch moves (a peg being turned); slower for readings whose harmonics disagree (noise).
-13. **In tune** — within ±3 cents after at least 3 readings, staying in until ±4 cents (no flicker at the edge); confirmed after a hold time in tune. While the pitch is falling so fast that it would end below the tolerance (`src/tuner/settle.ts`), that time runs backwards.
+13. **In tune** — within the tolerance (±3 cents unless changed) after at least 3 readings, staying in until one cent past it (no flicker at the edge); confirmed after a hold time in tune. While the pitch is falling so fast that it would end below the tolerance (`src/tuner/settle.ts`), that time runs backwards.
 14. **Latch-and-fade** — the reading stays 500 ms after the sound stops; the needle stays where it was.
 
 ### Per-instrument configuration
@@ -127,6 +128,8 @@ A new note says which string is being tuned; from then on every stage is aimed a
 | Violin | 600ms | 0.80 | 0.70 |
 
 ### Measured on the virtual instrument (`npm test`)
+
+These are synthetic strings, modelled on real ones. Recordings of a real guitar are the next step.
 
 | Measurement | Result |
 |---|---|

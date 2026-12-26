@@ -1,0 +1,131 @@
+{
+	"tuner": {
+		"allTuned": "Todas as cordas afinadas!",
+		"string": "Corda {n}",
+		"pluck": "Toque uma corda",
+		"anyString": "Qualquer uma, em qualquer ordem",
+		"hintTooHigh": "Abaixe",
+		"hintTooLow": "Suba",
+		"hintInRange": "Mantenha assim…",
+		"start": "Iniciar",
+		"starting": "Iniciando…",
+		"stop": "Parar",
+		"ready": "Pronto para afinar",
+		"hearString": "Toque em uma corda para ouvi-la",
+		"hearNote": "Toque em uma nota para ouvi-la",
+		"playing": "Soando {note}",
+		"playNote": "Toque uma nota",
+		"anyNote": "Qualquer nota",
+		"pluckString": "Toque a corda {n}",
+		"locked": "Fixada. Toque em {note} para soltar",
+		"stringLocked": "Corda {n}, fixada",
+		"nearest": "Nota mais próxima",
+		"inTune": "Afinada",
+		"inTuneNote": "Afinada",
+		"withCapo": "{name}, capotraste {n}",
+		"stringKey": "Corda {n}, {note}"
+	},
+	"tuning": {
+		"mine": "Minha afinação",
+		"chromatic": "Cromático",
+		"strings": "{n} corda | {n} cordas"
+	},
+	"mic": {
+		"asking": {
+			"title": "Permita o microfone",
+			"body": "Seu aparelho está pedindo permissão. O som nunca sai dele."
+		},
+		"blocked": {
+			"title": "O microfone está bloqueado",
+			"body": "Toque no ícone ao lado do endereço, permita o microfone para este site e tente de novo.",
+			"bodyAndroid": "Abra as configurações do celular, permita o microfone para o String Tuner e volte aqui."
+		},
+		"missing": {
+			"title": "Nenhum microfone encontrado",
+			"body": "Conecte um microfone ou um fone com microfone e tente de novo."
+		},
+		"busy": {
+			"title": "O microfone está ocupado",
+			"body": "Outro app está usando o microfone. Feche-o e tente de novo."
+		},
+		"failed": {
+			"title": "O microfone não iniciou",
+			"body": "Feche o String Tuner, abra-o de novo e tente mais uma vez."
+		},
+		"lost": {
+			"title": "O microfone parou",
+			"body": "Inicie de novo quando quiser."
+		},
+		"silent": {
+			"title": "Nenhum som do microfone",
+			"body": "Veja se ele não está desligado ou em uso por outro app e tente de novo."
+		},
+		"retry": "Tentar de novo"
+	},
+	"selector": {
+		"title": "Afinações",
+		"guitar": "Violão",
+		"ukulele": "Ukulele",
+		"bass": "Baixo",
+		"violin": "Violino",
+		"searchPlaceholder": "Buscar afinações…",
+		"noResults": "Nenhuma afinação encontrada",
+		"new": "Nova",
+		"own": "Suas afinações",
+		"all": "Todas as afinações",
+		"edit": "Editar {name}"
+	},
+	"settings": {
+		"title": "Configurações",
+		"panel": "Painel",
+		"needle": "Agulha",
+		"strobe": "Estrobo",
+		"graph": "Gráfico",
+		"tolerance": "Afinada com margem de",
+		"cents": "±{n} cent",
+		"referencePitch": "Afinação de referência",
+		"referencePitchDown": "Diminuir 1 Hz",
+		"referencePitchUp": "Aumentar 1 Hz",
+		"capo": "Capotraste",
+		"noCapo": "Sem capotraste",
+		"capoOn": "Capotraste {n}",
+		"capoDown": "Uma casa a menos",
+		"capoUp": "Uma casa a mais",
+		"noteNames": "Nomes das notas",
+		"vibrate": "Vibrar quando afinar",
+		"theme": "Tema",
+		"light": "Claro",
+		"dark": "Escuro",
+		"language": "Idioma"
+	},
+	"editor": {
+		"new": "Nova afinação",
+		"edit": "Editar afinação",
+		"name": "Nome",
+		"show": "O que mudar",
+		"notes": "Notas",
+		"fine": "Fino, em cents",
+		"hear": "Ouvir a corda {n}",
+		"lower": "Abaixar a corda {n}",
+		"raise": "Subir a corda {n}",
+		"count": "Quantas cordas",
+		"fewer": "Uma corda a menos",
+		"more": "Uma corda a mais",
+		"save": "Salvar",
+		"share": "Compartilhar",
+		"delete": "Excluir",
+		"copied": "Link copiado",
+		"notShared": "Não foi possível compartilhar o link",
+		"saveTitle": "Salvar as alterações?",
+		"saveBody": "Você alterou “{name}”.",
+		"discard": "Descartar",
+		"deleteTitle": "Excluir esta afinação?",
+		"deleteBody": "Não é possível recuperar “{name}”.",
+		"keep": "Manter"
+	},
+	"common": {
+		"close": "Fechar",
+		"clear": "Limpar",
+		"hertz": "{n} Hz"
+	}
+}
