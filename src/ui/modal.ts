@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, shallowReactive, type Ref } from 'vue'
 
 // What Tab stops on: controls out of the Tab order (tabindex -1, like the unchosen segments and
 // a stepper's buttons) are not, so they must not count as the first or last stop either
@@ -14,8 +14,12 @@ const FOCUSABLE = ['button:not(:disabled)', 'input:not(:disabled)', '[tabindex]'
  */
 type Place = 'below' | 'open'
 const placeOf = (state: unknown) => (state as { modal?: Place } | null)?.modal
-/** What closes each open modal, the one on top last */
-const openModals: (() => void)[] = []
+interface OpenModal {
+	panel: Readonly<Ref<HTMLElement | null>>
+	close: () => void
+}
+/** The one on top last */
+const openModals = shallowReactive<OpenModal[]>([])
 /** The entry is being taken away by the app itself, not by the person */
 let isTidying = false
 
@@ -38,23 +42,29 @@ async function onPopState() {
 	// Another one has opened while the entry of the one before was going
 	if (wasTidying) return addEntry()
 	if (placeOf(history.state) === undefined) return
-	top()
+	top.close()
 	await nextTick()
 	// There may be one below, or this one asks before it closes
 	if (openModals.length) addEntry()
 }
 globalThis.addEventListener?.('popstate', () => void onPopState())
 
-function useBack(close: () => void) {
+function useBack(modal: OpenModal) {
 	onMounted(() => {
-		openModals.push(close)
+		openModals.push(modal)
 		if (!isTidying) addEntry()
 	})
 	onBeforeUnmount(async () => {
-		openModals.splice(openModals.indexOf(close), 1)
+		openModals.splice(openModals.indexOf(modal), 1)
 		await nextTick()
 		if (!openModals.length) removeEntry()
 	})
+}
+
+/** Is there a modal over `element`, one it is not part of? Reactive */
+export function isUnderModal(element: Element): boolean {
+	const top = openModals.at(-1)
+	return top !== undefined && !top.panel.value?.contains(element)
 }
 
 /**
@@ -63,7 +73,7 @@ function useBack(close: () => void) {
  */
 export function useModal(panel: Readonly<Ref<HTMLElement | null>>, close: () => void) {
 	let returnFocusTo: HTMLElement | null = null
-	useBack(close)
+	useBack({ panel, close })
 
 	onMounted(async () => {
 		returnFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null

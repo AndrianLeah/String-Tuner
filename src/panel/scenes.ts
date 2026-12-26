@@ -245,11 +245,22 @@ function drawGraph({ trace, tolerance }: PanelState, put: Put) {
 	})
 }
 
+/** The sound round the fork: how long a beat is (ms), how often it comes, and when it is over (beats) */
+const BEAT_MS = 1700
+const EVERY = 1.7
+const OVER = 0.95
+
+/** At rest, how long until the sound comes again (ms); 0 while it is there */
+export function untilSound(t: number): number {
+	const beat = (t / BEAT_MS) % EVERY
+	return beat < OVER ? 0 : (EVERY - beat) * BEAT_MS
+}
+
 /** At rest: a tuning fork, its sound coming and going */
 function drawRest(t: number, put: Put) {
 	place(FORK, 0, 0, INK, 1, put)
 	drawTarget(0.35, put)
-	const beat = Number.isFinite(t) ? (t / 1700) % 1.7 : null
+	const beat = Number.isFinite(t) ? (t / BEAT_MS) % EVERY : null
 	;[
 		{ away: 11, half: 4, light: 0.5 },
 		{ away: 15, half: 7, light: 0.3 },

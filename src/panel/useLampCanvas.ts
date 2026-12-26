@@ -1,10 +1,12 @@
 /**
- * Lamps on a canvas of the page: the panel, the keys, the small pictures. Frames are asked for only
- * while something moves, never while the page is hidden, and the colours are the design tokens, read
- * again when the theme changes.
+ * Lamps on a canvas of the page: the panel, the keys, the small pictures. A frame is asked for only
+ * when the picture needs one, and never while nobody can see it: the page hidden, the canvas
+ * scrolled away or under a sheet. The colours are the design tokens, read again when the theme
+ * changes.
  */
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { useTheme } from '../composables/useTheme'
+import { isUnderModal } from '../ui/modal'
 import type { LampField } from './field'
 import { createPainter, readColour, type LampLayout, type LampLook, type Painter } from './paint'
 
@@ -16,13 +18,19 @@ export interface LampColours {
 	glow?: readonly [string, string, string]
 }
 
+/**
+ * When the next picture is due: as soon as the screen can (0), after so many ms, or only when
+ * something new happens (null)
+ */
+export type NextPicture = number | null
+
 export interface LampCanvas {
 	field: LampField
 	layout: LampLayout
 	/** The names of the tokens to draw with; what it reads can change */
 	colours: () => LampColours
-	/** The picture at `now`, into the field; whether it goes on moving */
-	frame: (now: number, still: boolean) => boolean
+	/** The picture at `now`, into the field */
+	frame: (now: number, still: boolean) => NextPicture
 }
 
 export function useLampCanvas(
@@ -34,7 +42,10 @@ export function useLampCanvas(
 	let painter: Painter | null = null
 	let look: LampLook | null = null
 	let asked: number | null = null
+	let waiting: ReturnType<typeof setTimeout> | undefined
 	let resized: ResizeObserver | null = null
+	let watched: IntersectionObserver | null = null
+	let isOnScreen = true
 
 	function readLook() {
 		if (!canvas.value) return
@@ -48,20 +59,30 @@ export function useLampCanvas(
 		}
 	}
 
+	const isCovered = () => canvas.value !== null && isUnderModal(canvas.value)
+
+	/** One picture, even under a sheet: around it there may be some of the canvas to see */
+	function drawOnce() {
+		clearTimeout(waiting)
+		if (asked !== null || !painter || !isOnScreen || document.visibilityState === 'hidden') return
+		asked = requestAnimationFrame(draw)
+	}
+
 	/** Draw from now on, for as long as something moves */
 	function wake() {
-		if (asked !== null || !painter || document.visibilityState === 'hidden') return
-		asked = requestAnimationFrame(draw)
+		if (!isCovered()) drawOnce()
 	}
 
 	function draw(now: number) {
 		asked = null
-		const moving = frame(now, reduced.matches)
+		const next = frame(now, reduced.matches)
 		if (look) painter?.paint(field.light, look)
-		if (moving) wake()
+		if (next === 0) wake()
+		else if (next !== null) waiting = setTimeout(wake, next)
 	}
 
 	function sleep() {
+		clearTimeout(waiting)
 		if (asked !== null) cancelAnimationFrame(asked)
 		asked = null
 	}
@@ -71,12 +92,14 @@ export function useLampCanvas(
 		else wake()
 	}
 
+	watch(isCovered, (covered) => (covered ? sleep() : wake()), { flush: 'post' })
+
 	// The new theme's colours are on the page only after it has been applied
 	watch(
 		[isDark, colours],
 		() => {
 			readLook()
-			wake()
+			drawOnce()
 		},
 		{ flush: 'post' },
 	)
@@ -88,16 +111,25 @@ export function useLampCanvas(
 		document.addEventListener('visibilitychange', onVisibility)
 		reduced.addEventListener('change', wake)
 		if (typeof ResizeObserver !== 'undefined') {
-			resized = new ResizeObserver(wake)
+			resized = new ResizeObserver(drawOnce)
 			resized.observe(canvas.value)
 		}
-		wake()
+		if (typeof IntersectionObserver !== 'undefined') {
+			watched = new IntersectionObserver((seen) => {
+				isOnScreen = seen[seen.length - 1].isIntersecting
+				if (isOnScreen) wake()
+				else sleep()
+			})
+			watched.observe(canvas.value)
+		}
+		drawOnce()
 	})
 
 	onBeforeUnmount(() => {
 		sleep()
 		painter = null
 		resized?.disconnect()
+		watched?.disconnect()
 		document.removeEventListener('visibilitychange', onVisibility)
 		reduced.removeEventListener('change', wake)
 	})

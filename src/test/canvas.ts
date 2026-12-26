@@ -11,7 +11,10 @@ const pen = () =>
 		},
 	) as unknown as CanvasRenderingContext2D
 
-/** Canvases `width` px wide whose frames wait for `draw`; undo it with vi's restore and unstub */
+/**
+ * Canvases `width` px wide whose frames wait for `draw`, or for `pass` where there are timers too
+ * (vi.useFakeTimers); undo it with vi's restore and unstub
+ */
 export function fakeCanvas(width = 374) {
 	const frames = new Map<number, FrameRequestCallback>()
 	let now = 0
@@ -35,6 +38,19 @@ export function fakeCanvas(width = 374) {
 				frames.clear()
 				now += 16
 				for (const frame of asked) frame(now)
+			}
+			return drawn
+		},
+		/** Let `ms` pass on a screen that shows a picture every 16 ms, timers too; how many were drawn */
+		pass(ms: number) {
+			let drawn = 0
+			for (const end = now + ms; now < end; ) {
+				vi.advanceTimersByTime(16)
+				now += 16
+				const asked = [...frames.values()]
+				frames.clear()
+				for (const frame of asked) frame(now)
+				if (asked.length > 0) drawn++
 			}
 			return drawn
 		},

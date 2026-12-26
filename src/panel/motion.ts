@@ -12,10 +12,12 @@ import {
 	MIDDLE,
 	OK,
 	ROWS,
+	untilSound,
 	type PanelState,
 	type Put,
 	type Tone,
 } from './scenes'
+import type { NextPicture } from './useLampCanvas'
 
 /** Where the new picture comes from: an edge it moves up, down or right from, or a lamp */
 export type Front = 'up' | 'down' | 'right' | { col: number; row: number }
@@ -88,14 +90,18 @@ const SHAKE_MS = 420
 const TRY_AGAIN_MS = 1000
 /** The graph and the check have nothing left to draw after this (ms) */
 const DRAWN_MS = 700
+/** Lamps that something has crossed are quiet again after this (ms) */
+const QUIET_MS = 200
+/** At rest the light changes slowly: a picture this often is enough (ms) */
+const SLOW_MS = 40
 
 export interface PanelMotion {
 	/** From now on this is the state to show */
 	show(state: PanelState, now: number): void
 	/** The panel was tapped */
 	tap(at: { col: number; row: number }, now: number): void
-	/** Bring the lamps to `now`; false when nothing moves until the next `show` or `tap` */
-	frame(now: number, still: boolean): boolean
+	/** Bring the lamps to `now`; null when nothing moves until the next `show` or `tap` */
+	frame(now: number, still: boolean): NextPicture
 }
 
 export function createPanelMotion(field: LampField): PanelMotion {
@@ -107,6 +113,8 @@ export function createPanelMotion(field: LampField): PanelMotion {
 	let ringing = -Infinity
 	let shaking = -Infinity
 	let unblocked = -Infinity
+	/** When something quick last moved */
+	let moved = -Infinity
 	let phase = 0
 	let last: number | null = null
 	let first = true
@@ -127,6 +135,7 @@ export function createPanelMotion(field: LampField): PanelMotion {
 	function show(next: PanelState, now: number) {
 		const before = state
 		state = next
+		moved = now
 		if (first) {
 			first = false
 			sceneStart = now
@@ -170,7 +179,7 @@ export function createPanelMotion(field: LampField): PanelMotion {
 
 	function tap({ col, row }: { col: number; row: number }, now: number) {
 		if (state.scene !== 'rest') return
-		ringing = now
+		ringing = moved = now
 		ripples.push({
 			...{ col, row, start: now, ms: RING_MS, tone: INK },
 			...{ reach: 46, width: 2.6, light: 0.7, end: 0 },
@@ -242,7 +251,7 @@ export function createPanelMotion(field: LampField): PanelMotion {
 		return field.put
 	}
 
-	function frame(now: number, still: boolean): boolean {
+	function frame(now: number, still: boolean): NextPicture {
 		const ms = last === null ? 16 : Math.min(50, now - last)
 		last = now
 		field.begin()
@@ -251,7 +260,7 @@ export function createPanelMotion(field: LampField): PanelMotion {
 			ripples = []
 			sceneStart = -Infinity
 			drawScene(state, { t: Infinity, phase: 0 }, field.put)
-			return field.step(ms, true)
+			return field.step(ms, true) ? 0 : null
 		}
 		run(ms)
 		if (closing && now - closing.start >= DARK_MS) {
@@ -270,9 +279,13 @@ export function createPanelMotion(field: LampField): PanelMotion {
 			if (progress >= 1) change = null
 			else changeScene(field, change.from, change.front, progress, change.edge)
 		}
+		const changing = field.step(ms, false)
 		const moving = change !== null || closing !== null || ripples.length > 0
-		const trembles = now - shaking < SHAKE_MS
-		return field.step(ms, false) || moving || trembles || alive(now - sceneStart)
+		if (moving || now - shaking < SHAKE_MS) moved = now
+		if (state.scene === 'rest' && now - moved > QUIET_MS) {
+			return Math.max(SLOW_MS, changing ? 0 : untilSound(now - sceneStart))
+		}
+		return changing || moved === now || alive(now - sceneStart) ? 0 : null
 	}
 
 	return { show, tap, frame }

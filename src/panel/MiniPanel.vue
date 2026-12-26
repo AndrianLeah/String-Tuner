@@ -9,6 +9,8 @@ import { useLampCanvas } from './useLampCanvas'
 const props = defineProps<{ view: PanelView }>()
 
 const COLOURS = { unlit: '--lamp-unlit', ink: '--lamp-ink' }
+/** Small and slow: a picture this often is enough (ms) */
+const SLOW_MS = 40
 const field = new LampField(MINI.cols, MINI.rows)
 let drawnAt = 0
 
@@ -21,7 +23,7 @@ useLampCanvas(useTemplateRef<HTMLCanvasElement>('canvas'), {
 		drawMini((col, row, light = 1) => field.put(col, row, 0, light), props.view, now, still)
 		field.step(Math.min(50, now - drawnAt), still)
 		drawnAt = now
-		return !still
+		return still ? null : SLOW_MS
 	},
 })
 </script>

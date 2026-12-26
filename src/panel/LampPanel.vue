@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The panel of 37 × 50 lamps. It only shows what `state` says: the words next to it say the same
- * to those who cannot see it. Frames are asked for only while something moves.
+ * to those who cannot see it.
  */
 import { useTemplateRef, watch } from 'vue'
 import { LampField } from './field'

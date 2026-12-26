@@ -19,7 +19,7 @@ function panel({ still = false } = {}) {
 		/** Let `ms` pass, 16 at a time; whether there is more to come */
 		run(ms: number) {
 			let more = false
-			for (const end = now + ms; now < end; ) more = motion.frame((now += 16), still)
+			for (const end = now + ms; now < end; ) more = motion.frame((now += 16), still) !== null
 			return more
 		},
 		light: (col: number, row: number, tone: Tone) => field.light[(row * COLS + col) * 3 + tone],
@@ -152,6 +152,35 @@ describe('what is said by moving', () => {
 		expect(p.copy()).not.toEqual(steady)
 		p.run(1500)
 		expect(p.copy()).toEqual(steady)
+	})
+})
+
+describe('at rest the light swells slowly', () => {
+	it('no step of it can be seen, and in between nothing is asked for', () => {
+		const field = new LampField(COLS, ROWS)
+		const motion = createPanelMotion(field)
+		motion.show(INITIAL_STATE, 0)
+		let [now, pictures, longest, step, brightest] = [0, 0, 0, 0, 0]
+		let before = field.light.slice()
+		while (now < 12_000) {
+			const next = motion.frame(now, false)
+			expect(next).not.toBeNull()
+			if (now > 1000) {
+				pictures++
+				longest = Math.max(longest, next ?? 0)
+				field.light.forEach((light, i) => {
+					step = Math.max(step, Math.abs(light - before[i]))
+					brightest = Math.max(brightest, light)
+				})
+			}
+			before = field.light.slice()
+			// A phone's screen shows it at its next refresh
+			now = Math.ceil((now + (next || 1)) / (1000 / 60)) * (1000 / 60)
+		}
+		expect(brightest).toBeGreaterThan(0.95)
+		expect(step).toBeLessThan(0.1)
+		expect(longest).toBeGreaterThan(1000)
+		expect(pictures / 11).toBeLessThan(15)
 	})
 })
 

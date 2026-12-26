@@ -45,7 +45,7 @@ const { wake } = useLampCanvas(useTemplateRef<HTMLCanvasElement>('canvas'), {
 		if (finger && !still && !drawRing(field.put, layout, finger, now)) finger = null
 		const changing = field.step(Math.min(50, now - drawnAt), still)
 		drawnAt = now
-		return changing || (finger !== null && !still) || keyMoves(props.icon, moment)
+		return changing || (finger !== null && !still) || keyMoves(props.icon, moment) ? 0 : null
 	},
 })
 
